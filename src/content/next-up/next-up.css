@@ -1,0 +1,188 @@
+/* Next Up: queue rows, the drag, history and import. */
+.bo .bo-import-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--bo-tap);
+  padding: 0 10px;
+  color: var(--bo-accent);
+  font: var(--bo-type-label);
+}
+.bo-queue-modes {
+  display: flex;
+  gap: 6px;
+  padding-top: 4px;
+}
+.bo-queue-modes .bo-chip > span {
+  padding: 0 11px;
+}
+.bo-queue {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.bo-queue li {
+  height: var(--bo-queue-row);
+}
+.bo-queue.is-dragging li {
+  transition: transform var(--bo-fast) var(--bo-ease);
+}
+.bo-queue.is-dragging li.is-lifted {
+  position: relative;
+  z-index: 2;
+  transition: none;
+}
+.is-lifted .bo-queue-row {
+  background: var(--bo-pressed);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+.bo-queue-row {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  background: var(--bo-sheet);
+}
+.bo .bo-queue-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  padding-left: 16px;
+}
+.bo-queue-main .bo-row-text > b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 14.5px;
+  line-height: 18px;
+}
+.bo-queue-main .bo-row-text > small.is-note {
+  white-space: normal;
+}
+.is-skipped .bo-queue-main {
+  opacity: 0.62;
+}
+.is-skipped .bo-row-text > small {
+  color: var(--bo-accent);
+}
+.bo-thumb.is-face {
+  width: 56px;
+  height: 56px;
+  margin: 0 12px;
+  border-radius: 50%;
+}
+.bo .bo-grip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--bo-tap);
+  height: var(--bo-tap);
+  color: var(--bo-text-3);
+  touch-action: none;
+  cursor: grab;
+}
+.bo-history-filter {
+  display: flex;
+  gap: 6px;
+  padding: 4px 16px;
+}
+.bo-history-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 14px;
+}
+.bo-row-text > .bo-outcome {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.bo-outcome.is-skipped svg {
+  color: var(--bo-accent);
+}
+.bo-outcome.is-removed svg {
+  color: var(--bo-danger);
+}
+
+.bo-import {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px;
+}
+.bo .bo-import-option,
+.bo-import-catch,
+.bo-paste {
+  border-radius: var(--bo-radius-tile);
+  background: var(--bo-raised);
+  box-shadow: inset 0 0 0 1px var(--bo-line);
+}
+.bo .bo-import-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+}
+.bo-import-option > span {
+  flex: 1;
+  min-width: 0;
+}
+.bo-import-option svg {
+  color: var(--bo-text-2);
+}
+.bo .bo-import-option[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--bo-accent);
+}
+.bo-import :is(.bo-import-option, .bo-paste) :is(b, small) {
+  display: block;
+}
+.bo-import b {
+  font: var(--bo-type-body);
+  font-weight: 600;
+}
+.bo-import :is(.bo-import-option, .bo-import-catch, .bo-paste) small {
+  margin-top: 2px;
+  font: var(--bo-type-meta);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--bo-text-2);
+}
+.bo-paste {
+  display: block;
+  padding: 14px 16px;
+}
+.bo-paste:focus-within {
+  box-shadow: inset 0 0 0 1px var(--bo-accent);
+}
+.bo .bo-paste textarea {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--bo-line);
+  resize: none;
+}
+.bo-counts {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--bo-radius-tile);
+  background: var(--bo-line);
+}
+.bo-counts div {
+  padding: 12px 16px;
+  background: var(--bo-surface);
+}
+.bo-counts dt {
+  font: var(--bo-type-title);
+}
+.bo-counts dd {
+  margin: 0;
+  font: var(--bo-type-meta);
+  color: var(--bo-text-2);
+}

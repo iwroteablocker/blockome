@@ -1,0 +1,273 @@
+/* Reset, buttons and pills. Colour, radius, type and motion come from tokens.css only. */
+.bo,
+.bo *,
+.bo *::before,
+.bo *::after {
+  box-sizing: border-box;
+}
+.bo {
+  background: var(--bo-canvas);
+  color: var(--bo-text);
+  font: var(--bo-type-body);
+  letter-spacing: -0.005em;
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+}
+.bo :is(h1, h2, h3, p, small, b) {
+  margin: 0;
+  letter-spacing: inherit;
+}
+.bo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.bo button {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+.bo :focus-visible {
+  outline: 2px solid var(--bo-accent);
+  outline-offset: 2px;
+}
+.bo :is([tabindex="-1"], input, textarea):focus {
+  outline: none;
+}
+.bo-icon {
+  display: block;
+  flex: none;
+}
+
+/* Buttons */
+.bo .bo-icon-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--bo-tap);
+  height: var(--bo-tap);
+  border-radius: var(--bo-radius-control);
+  color: var(--bo-text-2);
+}
+.bo .bo-icon-button[aria-pressed="true"] {
+  color: var(--bo-accent);
+}
+.bo .bo-icon-button.on-media {
+  color: var(--bo-on-media);
+  background: var(--bo-glass);
+  backdrop-filter: var(--bo-glass-filter);
+  border: 1px solid var(--bo-glass-line);
+}
+.bo .bo-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: var(--bo-tap);
+  padding: 0 var(--bo-space-4);
+  border-radius: var(--bo-radius-control);
+  font: var(--bo-type-label);
+  font-size: 14px;
+  white-space: nowrap;
+  transition:
+    transform var(--bo-fast) var(--bo-ease),
+    background var(--bo-fast);
+}
+.bo .bo-button:active {
+  transform: scale(0.97);
+}
+.bo .bo-button.is-primary {
+  background: var(--bo-accent);
+  color: var(--bo-on-accent);
+}
+.bo .bo-button.is-quiet {
+  background: var(--bo-raised);
+  box-shadow: inset 0 0 0 1px var(--bo-line);
+}
+.bo .bo-button.is-danger {
+  color: var(--bo-danger);
+  box-shadow: inset 0 0 0 1px var(--bo-line-strong);
+}
+.bo .bo-button:disabled {
+  background: var(--bo-raised);
+  color: var(--bo-text-3);
+  cursor: default;
+  transform: none;
+}
+.bo .bo-text-button {
+  min-width: var(--bo-tap);
+  min-height: var(--bo-tap);
+  padding: 0 4px;
+  text-align: center;
+  font: var(--bo-type-label);
+  color: var(--bo-accent);
+}
+.bo .bo-toggle-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 8px 14px;
+  border-radius: var(--bo-radius-tile);
+  background: var(--bo-raised);
+  box-shadow: inset 0 0 0 1px var(--bo-line);
+  transition:
+    background var(--bo-fast),
+    color var(--bo-fast);
+}
+.bo-toggle-tile > span {
+  min-width: 0;
+}
+.bo-toggle-tile :is(b, small) {
+  display: block;
+}
+.bo-toggle-tile b {
+  font: var(--bo-type-label);
+  font-size: 14px;
+}
+.bo-toggle-tile small {
+  font: var(--bo-type-meta);
+  color: var(--bo-text-2);
+}
+.bo .bo-toggle-tile[aria-pressed="true"] {
+  background: var(--bo-accent-quiet);
+  box-shadow: inset 0 0 0 1px var(--bo-accent);
+  color: var(--bo-accent);
+}
+
+/* Pills: 34 px drawn inside a 44 px button. */
+.bo :is(.bo-chip, .bo-rule-chip, .bo-filter-pill) {
+  flex: none;
+  min-height: var(--bo-tap);
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+:is(.bo-chip, .bo-rule-chip, .bo-filter-pill) > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--bo-radius-chip);
+  background: var(--bo-raised);
+  box-shadow: inset 0 0 0 1px var(--bo-line);
+  color: var(--bo-text-2);
+  font: var(--bo-type-label);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background var(--bo-fast),
+    color var(--bo-fast);
+}
+.bo .bo-chip[aria-pressed="true"] > span {
+  background: var(--bo-accent-quiet);
+  color: var(--bo-accent);
+  box-shadow: none;
+}
+.bo-rule-chip > span {
+  height: 36px;
+  color: var(--bo-text);
+}
+.bo-rule-chip svg {
+  color: var(--bo-text-3);
+}
+.bo-rule-chip b {
+  font: inherit;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bo-rule-chip small {
+  font: var(--bo-type-micro);
+  color: var(--bo-text-3);
+}
+.bo .bo-rule-chip[aria-pressed="true"] > span {
+  background: var(--bo-danger-quiet);
+  color: var(--bo-danger);
+  box-shadow: inset 0 0 0 1px var(--bo-danger);
+}
+.bo .bo-rule-chip.is-highlight[aria-pressed="true"] > span {
+  background: var(--bo-highlight-quiet);
+  color: var(--bo-text);
+  box-shadow: inset 0 0 0 1px var(--bo-highlight);
+}
+.bo .bo-rule-chip[aria-pressed="true"] :is(svg, small) {
+  color: inherit;
+}
+.bo .bo-rule-chip.is-block[aria-pressed="true"] b {
+  text-decoration: line-through;
+}
+.bo-filter-pill > span {
+  padding: 0 11px 0 9px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--bo-line-strong);
+  font-size: 12px;
+}
+
+.bo-segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  flex: none;
+  height: var(--bo-tap);
+  border-radius: 18px;
+  background: linear-gradient(var(--bo-raised) 0 0) center / 100% 36px no-repeat;
+}
+.bo .bo-segmented button {
+  height: var(--bo-tap);
+  display: grid;
+  align-items: center;
+  font: var(--bo-type-label);
+  color: var(--bo-text-2);
+}
+.bo-segmented button > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.bo-segmented small {
+  font: var(--bo-type-micro);
+  color: var(--bo-text-3);
+}
+.bo-segmented button[aria-pressed="true"] > span {
+  background: var(--bo-text);
+  color: var(--bo-canvas);
+  border-radius: var(--bo-radius-control);
+}
+.bo-segmented button[aria-pressed="true"] small {
+  color: inherit;
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bo *,
+  .bo *::before,
+  .bo *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

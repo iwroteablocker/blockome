@@ -1,0 +1,100 @@
+{
+  "settings": {
+    "enabled": true,
+    "videosOnly": true,
+    "hiddenMode": "hide",
+    "marks": {
+      "seen": true,
+      "opened": true
+    },
+    "highlight": {
+      "color": "#f59e0b",
+      "strength": 4
+    },
+    "nextUp": {
+      "random": false,
+      "catchBackgroundTabs": false
+    }
+  },
+  "rules": [
+    {
+      "kind": "block",
+      "on": "user",
+      "user": "creator-01",
+      "id": "block:user:creator-01",
+      "createdAt": 1800000000000
+    },
+    {
+      "kind": "block",
+      "on": "user",
+      "user": "creator-02",
+      "id": "block:user:creator-02",
+      "createdAt": 1800000000000
+    },
+    {
+      "kind": "block",
+      "on": "word",
+      "word": "granite",
+      "scope": "title",
+      "id": "block:word:title:granite",
+      "createdAt": 1800000000000
+    },
+    {
+      "kind": "block",
+      "on": "word",
+      "word": "pebble",
+      "scope": "title",
+      "id": "block:word:title:pebble",
+      "createdAt": 1800000000000
+    },
+    {
+      "kind": "block",
+      "on": "userWord",
+      "user": "creator-03",
+      "word": "orbit",
+      "id": "block:userWord:creator-03|orbit",
+      "createdAt": 1800000000000
+    },
+    {
+      "kind": "block",
+      "on": "userWord",
+      "user": "creator-04",
+      "word": "willow",
+      "id": "block:userWord:creator-04|willow",
+      "createdAt": 1800000000000
+    },
+    {
+      "kind": "highlight",
+      "on": "user",
+      "user": "creator-05",
+      "id": "highlight:user:creator-05",
+      "createdAt": 1800000000000
+    }
+  ],
+  "library": {
+    "collections": [],
+    "albumTags": {},
+    "starredCreators": [],
+    "pinnedTags": [
+      "harbor lights"
+    ],
+    "albumMeta": {}
+  },
+  "marks": [
+    {
+      "albumId": "mk000010",
+      "state": 2,
+      "at": 1700000000010
+    },
+    {
+      "albumId": "mk000011",
+      "state": 2,
+      "at": 1700000000011
+    },
+    {
+      "albumId": "mk000013",
+      "state": 1,
+      "at": 0
+    }
+  ]
+}

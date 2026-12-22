@@ -1,0 +1,7 @@
+dist/
+artifacts/
+node_modules/
+package-lock.json
+mock/clips/
+static/icons/
+src/background/testdata/*.migrated.json

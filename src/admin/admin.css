@@ -1,0 +1,263 @@
+/* Colours and font come from tokens.css; only the page's own measures live here. */
+:root {
+  --radius: 14px;
+  --gap: 12px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bo-canvas);
+  color: var(--bo-text);
+  font: 16px/1.45 var(--bo-font);
+}
+
+.page {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px 16px calc(96px + env(safe-area-inset-bottom));
+}
+
+h1,
+h2 {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.1rem;
+}
+
+.page-header {
+  margin-bottom: 16px;
+}
+
+.muted {
+  color: var(--bo-text-2);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+}
+
+.card {
+  background: var(--bo-surface);
+  border: 1px solid var(--bo-line-strong);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+
+.count {
+  color: var(--bo-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+.file-button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid var(--bo-line-strong);
+  background: var(--bo-raised);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.primary {
+  background: var(--bo-accent);
+  border-color: var(--bo-accent);
+  color: var(--bo-on-accent);
+  font-weight: 600;
+}
+
+button.danger {
+  color: var(--bo-danger);
+}
+
+.text-button {
+  border: 0;
+  background: transparent;
+  color: var(--bo-accent);
+  font-weight: 600;
+}
+
+.icon-button {
+  width: 44px;
+  padding: 0;
+  flex: none;
+}
+
+.file-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.file-button input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+input:not([type]),
+input[type="search"],
+select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--bo-line-strong);
+  background: var(--bo-canvas);
+}
+
+input[type="color"] {
+  width: 64px;
+  height: 44px;
+  border: 1px solid var(--bo-line-strong);
+  border-radius: 10px;
+  background: var(--bo-canvas);
+}
+
+input[type="range"] {
+  width: 100%;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  min-height: 44px;
+}
+
+.switch-row input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--bo-accent);
+  flex: none;
+}
+
+.tabs,
+.segmented {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--bo-surface);
+  border: 1px solid var(--bo-line-strong);
+}
+
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-bottom: 16px;
+}
+
+.tab,
+.segmented button {
+  border: 0;
+  background: transparent;
+  color: var(--bo-text-2);
+}
+
+.tab.is-active,
+.segmented button[aria-pressed="true"] {
+  background: var(--bo-raised);
+  color: var(--bo-text);
+  font-weight: 600;
+}
+
+.rule-list,
+.snapshot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rule {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  padding: 8px 8px 8px 12px;
+  border-radius: 10px;
+  background: var(--bo-canvas);
+  border-left: 3px solid var(--bo-danger);
+}
+
+.rule-highlight {
+  border-left-color: var(--bo-highlight);
+}
+
+.rule-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.rule-text strong {
+  overflow-wrap: anywhere;
+}
+
+.snackbar {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  max-width: 608px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  padding: 4px 4px 4px 16px;
+  min-height: 52px;
+  border-radius: 12px;
+  background: var(--bo-raised);
+  border: 1px solid var(--bo-line-strong);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 40%);
+}

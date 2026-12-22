@@ -1,0 +1,355 @@
+/* Reel controls: the top row, caption, rail, clip line, scrubber and gesture feedback. */
+.bo-reel-top {
+  position: absolute;
+  inset: 8px 8px auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+  transition: opacity var(--bo-base);
+}
+.bo-reel-top > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bo-reel-top button {
+  pointer-events: auto;
+}
+.bo .bo-reel-pill {
+  display: grid;
+  place-items: center;
+  min-width: var(--bo-tap);
+  height: var(--bo-tap);
+}
+.bo-reel-pill > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px 0 9px;
+  border-radius: 999px;
+  background: var(--bo-glass);
+  backdrop-filter: var(--bo-glass-filter);
+  box-shadow: inset 0 0 0 1px var(--bo-glass-line);
+  font: var(--bo-type-label);
+  font-size: 12px;
+}
+.bo .bo-reel-pill[aria-pressed="true"] {
+  color: var(--bo-accent);
+}
+.bo .bo-sound-pill {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  translate: -50%;
+  color: var(--bo-on-accent);
+}
+.bo-sound-pill > span {
+  height: 36px;
+  padding: 0 16px 0 12px;
+  background: var(--bo-accent);
+  backdrop-filter: none;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.4);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.bo-reel-chrome {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity var(--bo-base);
+}
+.bo-reel-chrome > * {
+  pointer-events: auto;
+}
+.bo-caption {
+  position: absolute;
+  left: 14px;
+  right: 78px;
+  bottom: 84px;
+  pointer-events: none;
+  text-shadow: var(--bo-media-shadow);
+}
+.bo .bo-caption-creator {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: var(--bo-tap);
+  max-width: 100%;
+  font: var(--bo-type-label);
+  font-size: 15px;
+}
+.bo-caption img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5);
+}
+.bo-caption h2 {
+  font: var(--bo-type-heading);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+/* One line that scrolls sideways, however many tags there are. Its taps reach past the text. */
+.bo-caption-tags {
+  display: flex;
+  gap: 12px;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: -12px;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  pointer-events: auto;
+}
+.bo .bo-caption-tags button {
+  flex: none;
+  min-height: 40px;
+  color: var(--bo-on-media-2);
+  font: var(--bo-type-label);
+  font-weight: 500;
+}
+.bo-rail {
+  position: absolute;
+  right: 6px;
+  bottom: 82px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.bo .bo-rail-button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  width: var(--bo-rail-target);
+  min-height: 60px;
+  color: var(--bo-on-media);
+}
+.bo-rail-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--bo-glass);
+  backdrop-filter: var(--bo-glass-filter);
+  box-shadow: inset 0 0 0 1px var(--bo-glass-line);
+}
+.bo-rail .bo-badge {
+  top: -2px;
+  left: 26px;
+  text-shadow: none;
+}
+.bo-rail-button small {
+  font: var(--bo-type-micro);
+  text-shadow: var(--bo-media-shadow);
+}
+.bo .bo-rail-button[aria-pressed="true"] .bo-rail-icon {
+  color: var(--bo-accent);
+}
+.bo .bo-clip-line {
+  position: absolute;
+  left: 12px;
+  bottom: 30px;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--bo-tap);
+  max-width: calc(100% - 24px);
+  padding: 0 16px;
+  font: var(--bo-type-label);
+  font-weight: 500;
+}
+.bo-clip-line::before {
+  content: "";
+  position: absolute;
+  inset: 3px 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--bo-glass);
+  backdrop-filter: var(--bo-glass-filter);
+  box-shadow: inset 0 0 0 1px var(--bo-glass-line);
+}
+.bo-clip-line span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bo-clip-line b {
+  font-weight: 700;
+}
+
+.bo-scrubber {
+  --progress: 0;
+  position: absolute;
+  inset: auto 14px 0;
+  height: 44px;
+  touch-action: none;
+  cursor: pointer;
+}
+.bo-scrubber > * {
+  pointer-events: none;
+}
+.bo-scrubber > i,
+.bo-scrubber::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 14px;
+  height: 3px;
+  width: 100%;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.3);
+  transition: height var(--bo-fast);
+}
+.bo-scrubber > i {
+  background: var(--bo-accent);
+  transform: scaleX(var(--progress));
+  transform-origin: left;
+  /* A clip reports its time four times a second; this draws the steps as one movement. */
+  transition:
+    height var(--bo-fast),
+    transform 250ms linear;
+}
+.is-scrubbing .bo-scrubber > i {
+  transition: none;
+}
+.bo-scrubber::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--progress) * 100% - 7px);
+  bottom: 8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0;
+  transition: opacity var(--bo-fast);
+}
+.bo-scrubber > b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 64px;
+  text-align: center;
+  font: var(--bo-type-display);
+  font-size: 26px;
+  opacity: 0;
+  text-shadow: var(--bo-media-shadow);
+}
+.is-scrubbing .bo-scrubber > b,
+.is-scrubbing .bo-scrubber::after {
+  opacity: 1;
+}
+.is-scrubbing .bo-scrubber > i,
+.is-scrubbing .bo-scrubber::before {
+  height: 6px;
+  bottom: 12px;
+}
+.is-scrubbing :is(.bo-caption, .bo-rail, .bo-clip-line, .bo-reel-top, .bo-sound-pill) {
+  opacity: 0;
+}
+.bo-scrubber:focus-visible {
+  outline-offset: -4px;
+}
+
+.bo-feedback {
+  position: absolute;
+  top: 45%;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.6);
+  font: var(--bo-type-label);
+  pointer-events: none;
+  animation: bo-flash 700ms var(--bo-ease) forwards;
+}
+.bo-feedback.is-left {
+  left: 14%;
+}
+.bo-feedback.is-right {
+  right: 22%;
+}
+.bo-feedback.is-center {
+  left: 50%;
+  top: 64px;
+  translate: -50%;
+  animation: none;
+}
+@keyframes bo-flash {
+  0% {
+    opacity: 0;
+    scale: 0.8;
+  }
+  25%,
+  60% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.bo-paused {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  padding-left: 4px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.45);
+  pointer-events: none;
+  animation: bo-fade var(--bo-base);
+}
+.is-landscape .bo-paused {
+  top: calc((100% + var(--bo-reel-top) - var(--bo-reel-controls)) / 2);
+}
+
+/* Phone on its side: controls use the black bars beside the picture. */
+@container bo-shell (orientation: landscape) {
+  .bo-reel-top,
+  .bo-reel-top > div {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .bo-reel-top {
+    inset: 8px auto auto 0;
+    width: var(--bo-reel-side);
+  }
+  .bo-rail {
+    right: 11px;
+    bottom: 50%;
+    translate: 0 50%;
+    gap: 2px;
+  }
+  .bo-caption,
+  .bo-reel-scrim {
+    display: none;
+  }
+  .bo .bo-clip-line {
+    left: 13px;
+    bottom: 8px;
+    min-width: 50px;
+    justify-content: center;
+    padding: 0;
+  }
+  .bo-clip-line span {
+    display: none;
+  }
+  .bo-scrubber {
+    inset: auto 84px 0;
+  }
+  .bo-paused,
+  .is-landscape .bo-paused {
+    top: 50%;
+  }
+}

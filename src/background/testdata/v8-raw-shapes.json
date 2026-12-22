@@ -1,0 +1,29 @@
+{
+  "feedFilterConfig": {
+    "keywords": "Granite\n  Pebble  \n\ngranite",
+    "blockedUsers": "Creator-01\ncreator-01\nCreator-02",
+    "blockedUserKeywords": [
+      "creator-03|Orbit",
+      "creator-03 orbit",
+      "|nothing",
+      { "user": "creator-04", "keyword": "Willow" }
+    ],
+    "highlightKeywords": "",
+    "highlightUsers": ["  Creator-05 "],
+    "highlightColor": "teal",
+    "highlightIntensity": "7",
+    "categories": [
+      { "name": "", "term": "skipped" },
+      { "name": "Kept", "term": "Harbor  Lights" }
+    ],
+    "matchUser": false
+  },
+  "feedFilterHistory": {
+    "mk000010": { "st": "2", "ts": 1700000000010 },
+    "mk000011": { "st": 5, "ts": 1700000000011 },
+    "mk000012": { "st": 0, "ts": 1700000000012 },
+    "mk000013": { "st": 1 },
+    "  ": { "st": 1, "ts": 1700000000014 },
+    "mk000015": "not an object"
+  }
+}

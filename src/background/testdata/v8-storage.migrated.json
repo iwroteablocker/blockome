@@ -1,0 +1,111 @@
+{
+  "settings": {
+    "enabled": true,
+    "videosOnly": false,
+    "hiddenMode": "dim",
+    "marks": {
+      "seen": false,
+      "opened": true
+    },
+    "highlight": {
+      "color": "#22c55e",
+      "strength": 2
+    },
+    "nextUp": {
+      "random": false,
+      "catchBackgroundTabs": false
+    }
+  },
+  "rules": [
+    {
+      "kind": "block",
+      "on": "user",
+      "user": "creator-01",
+      "id": "block:user:creator-01",
+      "createdAt": 1800000000000
+    },
+    {
+      "kind": "block",
+      "on": "user",
+      "user": "creator-02",
+      "id": "block:user:creator-02",
+      "createdAt": 1800000000000
+    },
+    {
+      "kind": "block",
+      "on": "word",
+      "word": "granite",
+      "scope": "titleAndUser",
+      "id": "block:word:titleAndUser:granite",
+      "createdAt": 1800000000000
+    },
+    {
+      "kind": "block",
+      "on": "word",
+      "word": "🌊",
+      "scope": "titleAndUser",
+      "id": "block:word:titleAndUser:🌊",
+      "createdAt": 1800000000000
+    },
+    {
+      "kind": "block",
+      "on": "userWord",
+      "user": "creator-03",
+      "word": "orbit",
+      "id": "block:userWord:creator-03|orbit",
+      "createdAt": 1800000000000
+    },
+    {
+      "kind": "highlight",
+      "on": "user",
+      "user": "creator-05",
+      "id": "highlight:user:creator-05",
+      "createdAt": 1800000000000
+    },
+    {
+      "kind": "highlight",
+      "on": "word",
+      "word": "lantern",
+      "scope": "titleAndUser",
+      "id": "highlight:word:titleAndUser:lantern",
+      "createdAt": 1800000000000
+    }
+  ],
+  "library": {
+    "collections": [],
+    "albumTags": {},
+    "starredCreators": [],
+    "pinnedTags": [
+      "meadow",
+      "lantern walk"
+    ],
+    "albumMeta": {}
+  },
+  "marks": [
+    {
+      "albumId": "mk000001",
+      "state": 1,
+      "at": 1700000000001
+    },
+    {
+      "albumId": "mk000002",
+      "state": 2,
+      "at": 1700000000002
+    },
+    {
+      "albumId": "mk000003",
+      "state": 1,
+      "at": 1700000000003
+    },
+    {
+      "albumId": "mk000004",
+      "state": 2,
+      "at": 1700000000004
+    },
+    {
+      "albumId": "mk000005",
+      "state": 1,
+      "at": 1700000000005
+    }
+  ]
+}

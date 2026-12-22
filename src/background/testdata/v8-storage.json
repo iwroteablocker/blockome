@@ -1,0 +1,37 @@
+{
+  "feedFilterConfig": {
+    "version": 8,
+    "enabled": true,
+    "blockedKeywords": ["granite", "🌊"],
+    "blockedUsers": ["creator-01", "creator-02"],
+    "blockedUserKeywords": [{ "user": "creator-03", "keyword": "orbit" }],
+    "highlightKeywords": ["lantern"],
+    "highlightUsers": ["creator-05"],
+    "highlightColor": "#22c55e",
+    "highlightIntensity": 2,
+    "categories": [
+      { "id": "category-a", "name": "Calm", "term": "meadow", "favorite": true },
+      { "id": "category-b", "name": "Night", "term": "lantern walk", "favorite": false }
+    ],
+    "matchTitle": true,
+    "matchUser": true,
+    "previewHidden": true,
+    "videosOnly": false,
+    "markOpened": true,
+    "markSeen": false,
+    "censoredRenderEnabled": false,
+    "censoredRenderMode": "blur",
+    "modalEnhanceEnabled": true,
+    "quickBlockButtonEnabled": true,
+    "quickHighlightButtonEnabled": true,
+    "floatingButtonEnabled": false,
+    "debugMode": false
+  },
+  "feedFilterHistory": {
+    "mk000001": { "st": 1, "ts": 1700000000001 },
+    "mk000002": { "st": 2, "ts": 1700000000002 },
+    "mk000003": { "st": 1, "ts": 1700000000003 },
+    "mk000004": { "st": 2, "ts": 1700000000004 },
+    "mk000005": { "st": 1, "ts": 1700000000005 }
+  }
+}

@@ -1,0 +1,104 @@
+/* The bar at the bottom of every screen but the reel, and the Library's layers under it. */
+.bo-nav {
+  position: absolute;
+  z-index: 20;
+  inset: auto 12px calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 420px;
+  margin: 0 auto;
+}
+.bo-nav-items {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  height: 62px;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--bo-nav);
+  backdrop-filter: var(--bo-glass-filter);
+  box-shadow:
+    inset 0 0 0 1px var(--bo-glass-line),
+    var(--bo-shadow);
+}
+.bo .bo-nav-play {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--bo-raised);
+  box-shadow:
+    0 0 0 2px var(--bo-accent),
+    var(--bo-shadow);
+  color: var(--bo-on-media);
+}
+.bo .bo-nav-play.is-empty {
+  box-shadow:
+    inset 0 0 0 1px var(--bo-glass-line),
+    var(--bo-shadow);
+  color: var(--bo-text-3);
+}
+.bo-nav-play img {
+  position: absolute;
+  inset: 0;
+  filter: brightness(0.62);
+}
+.bo-nav-play svg {
+  position: relative;
+}
+.bo .bo-nav-item {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  height: 52px;
+  border-radius: 999px;
+  color: var(--bo-text-2);
+}
+.bo .bo-nav-item[aria-current] {
+  background: rgb(255 255 255 / 0.11);
+  color: var(--bo-text);
+}
+.bo-nav small {
+  font: var(--bo-type-micro);
+}
+.bo-nav-icon {
+  position: relative;
+  display: grid;
+}
+.bo-badge {
+  position: absolute;
+  top: -5px;
+  left: calc(50% + 4px);
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--bo-accent);
+  color: var(--bo-on-accent);
+  font: var(--bo-type-micro);
+  font-weight: 750;
+  line-height: 17px;
+  text-align: center;
+  animation: bo-bump var(--bo-slow) var(--bo-ease);
+}
+@keyframes bo-bump {
+  40% {
+    transform: scale(1.35);
+  }
+}
+.bo-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  background: var(--bo-canvas);
+}
+.bo-layer[hidden] {
+  display: block;
+  visibility: hidden;
+}

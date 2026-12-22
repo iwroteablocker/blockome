@@ -1,0 +1,90 @@
+/* Block / Filter on a card, and the Rules sheet. */
+.bo .bo-block-creator {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: calc(100% - 32px);
+  min-height: 64px;
+  margin: 6px 16px;
+  padding: 8px 16px 8px 10px;
+  border-radius: var(--bo-radius-tile);
+  background: var(--bo-danger-quiet);
+  box-shadow: inset 0 0 0 1px rgb(255 143 138 / 0.4);
+}
+.bo .bo-block-creator.is-highlight {
+  background: var(--bo-highlight-quiet);
+  box-shadow: inset 0 0 0 1px var(--bo-highlight);
+}
+.bo-block-creator img {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--bo-raised);
+}
+.bo-block-creator b {
+  font-weight: 650;
+}
+.bo-block-creator > svg {
+  color: var(--bo-danger);
+}
+.bo-block-creator.is-highlight > svg {
+  color: var(--bo-highlight);
+}
+.bo-rule-kind {
+  padding: 4px 16px 2px;
+}
+.bo-rules-toolbar {
+  display: grid;
+  gap: 4px;
+}
+.bo-rules-toolbar .bo-chip small {
+  font: var(--bo-type-micro);
+  opacity: 0.75;
+}
+.bo-rule-form {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 46px;
+  margin-bottom: 4px;
+  padding: 0 10px 0 14px;
+  border-radius: var(--bo-radius-control);
+  background: var(--bo-raised);
+  box-shadow: inset 0 0 0 1px var(--bo-line);
+}
+.bo-rule-form:focus-within {
+  box-shadow: inset 0 0 0 1px var(--bo-accent);
+}
+.bo-rule-form > svg {
+  color: var(--bo-text-3);
+}
+.bo-rule-form input {
+  flex: 1;
+  height: 44px;
+}
+.bo .bo-rule-form button:disabled {
+  color: var(--bo-text-3);
+}
+.bo-form-note {
+  padding: 10px 16px 6px;
+  color: var(--bo-text-2);
+  font: var(--bo-type-meta);
+}
+.bo-rule-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 16px;
+}
+.bo-rule-option {
+  display: grid;
+  gap: 10px;
+  padding: 0 16px 10px;
+}
+.bo-rule-option p {
+  padding-top: 10px;
+  color: var(--bo-text-2);
+  font: var(--bo-type-meta);
+}

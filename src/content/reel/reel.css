@@ -1,0 +1,181 @@
+/* Reel. Any clip fits on pure black; Fill is a choice, never the default. */
+.bo-reel-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: #000;
+  color: var(--bo-on-media);
+  animation: bo-open var(--bo-base) var(--bo-ease);
+}
+.bo-reel {
+  position: absolute;
+  inset: 0;
+  outline: none;
+}
+@keyframes bo-open {
+  from {
+    opacity: 0;
+  }
+}
+.bo-reel-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+  transform-origin: top center;
+  transition:
+    transform var(--bo-slow) var(--bo-ease),
+    border-radius var(--bo-slow);
+}
+.bo-gestures {
+  height: 100%;
+  user-select: none;
+}
+.bo-reel-scroller {
+  height: 100%;
+  overflow: hidden scroll;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-y;
+}
+.bo-slide {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  background: #000;
+}
+
+/* The box is where the picture may go; object-fit places it, whatever its real proportions. */
+.bo-clip-box {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  transition: inset var(--bo-slow) var(--bo-ease);
+}
+.bo-clip-box.is-landscape.is-fit {
+  inset: var(--bo-reel-top) 0 var(--bo-reel-controls);
+}
+.bo .bo-clip {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.bo .is-fill > .bo-clip {
+  object-fit: cover;
+}
+
+.bo-reel-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity var(--bo-base);
+}
+.bo-reel-scrim::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 280px;
+  background: var(--bo-scrim-reel);
+}
+.bo-reel-scrim::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 168px;
+  height: 700px;
+  background: var(--bo-scrim-rail);
+  mask-image: linear-gradient(
+    to top,
+    #000 50%,
+    rgb(0 0 0 / 0.6) 66%,
+    rgb(0 0 0 / 0.2) 84%,
+    transparent
+  );
+}
+/* A fitted landscape clip has black under every control, so nothing needs dimming. */
+.is-landscape:not(:has(.bo-clip-box.is-landscape.is-fill)) .bo-reel-scrim {
+  opacity: 0;
+}
+
+/* A sheet over the reel moves the picture into the space above it. */
+.has-sheet .bo-reel-stage {
+  transform: translateY(10px) scale(0.36);
+  border-radius: 36px;
+}
+.has-sheet.is-landscape .bo-reel-stage {
+  transform: none;
+  border-radius: 0;
+}
+@container bo-shell (orientation: portrait) {
+  .has-sheet .bo-clip-box.is-landscape {
+    inset: 0 0 62%;
+  }
+}
+.has-sheet :is(.bo-reel-chrome, .bo-reel-top, .bo-reel-scrim) {
+  opacity: 0;
+  pointer-events: none;
+}
+.has-sheet :is(.bo-reel-chrome, .bo-reel-top) > * {
+  pointer-events: none;
+}
+.has-reel .bo-backdrop {
+  background: transparent;
+}
+.bo-end-card {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 0 24px 60px;
+  background: var(--bo-canvas);
+  color: var(--bo-text);
+}
+.bo-end-card .bo-button {
+  min-width: 200px;
+}
+.is-end .bo-reel-scrim {
+  visibility: hidden;
+}
+
+.bo-clip-failure {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--bo-space-3);
+  background: rgb(0 0 0 / 0.6);
+}
+
+/* The album after this one: its cover holds the screen while its page loads. */
+.bo-next-slide {
+  position: absolute;
+  inset: 0;
+}
+.bo .bo-next-slide img {
+  object-fit: contain;
+}
+.bo-next-slide p {
+  position: absolute;
+  inset: auto 14px 84px;
+  font: var(--bo-type-heading);
+  text-align: center;
+  text-shadow: var(--bo-media-shadow);
+}
+
+/* Phone on its side: the picture takes the full height between two bars. */
+@container bo-shell (orientation: landscape) {
+  .bo-clip-box.is-landscape.is-fit {
+    inset: 0 var(--bo-reel-side);
+  }
+  .has-sheet .bo-reel-stage,
+  .has-sheet.is-landscape .bo-reel-stage {
+    transform-origin: left center;
+    transform: scale(0.5);
+    border-radius: 24px;
+  }
+}

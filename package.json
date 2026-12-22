@@ -1,0 +1,41 @@
+{
+  "name": "block-ome",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Firefox and Waterfox Android extension for browsing Erome: rules, Next Up, reel, saves.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "tsc --noEmit && eslint . && prettier --check . && vitest run && node scripts/build.mjs && web-ext lint --source-dir dist/dev --self-hosted && web-ext lint --source-dir dist/release && node scripts/verify-release.mjs",
+    "e2e": "node scripts/build.mjs && vitest run --config vitest.e2e.config.ts",
+    "mock": "node mock/server.mjs",
+    "canary": "node scripts/canary.mjs",
+    "package:amo": "node scripts/package-amo.mjs",
+    "sign:dev": "node scripts/sign-amo.mjs dev",
+    "sign:rc": "node scripts/sign-amo.mjs rc",
+    "sign:listed": "node scripts/sign-amo.mjs listed",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "preact": "11.3.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/firefox-webext-browser": "143.0.1",
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "happy-dom": "21.0.4",
+    "playwright-core": "1.61.1",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2",
+    "web-ext": "10.10.0"
+  }
+}

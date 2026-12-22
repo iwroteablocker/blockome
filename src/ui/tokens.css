@@ -1,0 +1,117 @@
+/* block-ome design tokens. `:host` styles the shell's Shadow DOM; `.bo` is its root element. */
+:host,
+.bo {
+  color-scheme: dark;
+  --bo-font: "Figtree Variable", system-ui, Roboto, sans-serif;
+
+  /* Slate layers, back to front. */
+  --bo-canvas: #111318;
+  --bo-surface: #1a1d25;
+  --bo-raised: #252a35;
+  --bo-pressed: #313746;
+  --bo-line: rgb(255 240 224 / 0.07);
+  --bo-line-strong: rgb(255 240 224 / 0.16);
+
+  --bo-text: #f7f3ed;
+  --bo-text-2: #b9b6b6;
+  --bo-text-3: #969399;
+
+  /* Accent means "on". Danger means "blocks or removes". */
+  --bo-accent: #ff9a6b;
+  --bo-on-accent: #2c1207;
+  --bo-accent-quiet: rgb(255 154 107 / 0.16);
+  --bo-danger: #ff8f8a;
+  --bo-danger-quiet: rgb(255 143 138 / 0.14);
+  /* Replaced at runtime by the user's own highlight colour and strength. */
+  --bo-highlight: #f59e0b;
+  --bo-highlight-width: 2px;
+  --bo-highlight-quiet: color-mix(in srgb, var(--bo-highlight) 16%, transparent);
+
+  /* Glass is for the few fixed layers: bars, nav, reel controls. */
+  --bo-glass: rgb(22 25 32 / 0.6);
+  --bo-glass-line: rgb(255 255 255 / 0.12);
+  --bo-glass-filter: blur(18px) saturate(1.5);
+  --bo-nav: rgb(34 38 49 / 0.82);
+  --bo-bar: rgb(17 19 24 / 0.8);
+  --bo-bar-filter: blur(24px) saturate(1.4);
+  /* Flat, never blurred: it repeats on every card. */
+  --bo-on-card: rgb(17 19 24 / 0.7);
+  --bo-sheet: #1a1d25;
+  --bo-backdrop: rgb(0 0 0 / 0.56);
+  --bo-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+
+  --bo-on-media: #ffffff;
+  --bo-on-media-2: rgb(255 255 255 / 0.88);
+  --bo-media-shadow: 0 0 2px rgb(0 0 0 / 0.55), 0 1px 6px rgb(0 0 0 / 0.4);
+  --bo-scrim-card: linear-gradient(to top, rgb(0 0 0 / 0.82), rgb(0 0 0 / 0.6) 45%, transparent);
+  --bo-scrim-reel: linear-gradient(
+    to top,
+    rgb(0 0 0 / 0.86),
+    rgb(0 0 0 / 0.72) 34%,
+    rgb(0 0 0 / 0.5) 62%,
+    rgb(0 0 0 / 0.18) 85%,
+    transparent
+  );
+  --bo-scrim-rail: linear-gradient(
+    to left,
+    rgb(0 0 0 / 0.62),
+    rgb(0 0 0 / 0.58) 34%,
+    rgb(0 0 0 / 0.32) 56%,
+    rgb(0 0 0 / 0.1) 80%,
+    transparent
+  );
+
+  --bo-type-display: 700 28px/34px var(--bo-font);
+  --bo-type-title: 650 20px/26px var(--bo-font);
+  --bo-type-heading: 600 16px/22px var(--bo-font);
+  --bo-type-body: 450 15px/20px var(--bo-font);
+  --bo-type-label: 600 13px/18px var(--bo-font);
+  --bo-type-meta: 450 12px/16px var(--bo-font);
+  --bo-type-micro: 600 11px/14px var(--bo-font);
+
+  --bo-space-1: 4px;
+  --bo-space-2: 8px;
+  --bo-space-3: 12px;
+  --bo-space-4: 16px;
+  --bo-space-5: 24px;
+  --bo-space-6: 32px;
+
+  /* Media runs edge to edge, so only controls and sheets are round. */
+  --bo-radius-media: 0px;
+  --bo-radius-thumb: 10px;
+  --bo-radius-control: 999px;
+  --bo-radius-chip: 999px;
+  --bo-radius-tile: 18px;
+  --bo-radius-sheet: 28px;
+
+  --bo-tap: 44px;
+  --bo-rail-target: 52px;
+
+  --bo-grid-columns: 2;
+  --bo-grid-gap: 2px;
+  --bo-media-ratio: 4 / 5;
+
+  --bo-queue-thumb-width: 80px;
+  --bo-queue-thumb-height: 60px;
+  --bo-queue-row: 76px;
+
+  /* Strips a fitted landscape clip never enters: upright top and bottom, sideways left and right. */
+  --bo-reel-top: 60px;
+  --bo-reel-controls: 404px;
+  --bo-reel-side: 74px;
+
+  --bo-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --bo-fast: 120ms;
+  --bo-base: 220ms;
+  --bo-slow: 340ms;
+}
+
+/* Flat fallback for the same layers, for phones where blur over video drops frames. */
+:host([data-bo-glass="flat"]),
+.bo[data-bo-glass="flat"] {
+  --bo-glass: rgb(22 25 32 / 0.86);
+  --bo-glass-filter: none;
+  --bo-nav: #222631;
+  --bo-bar: #111318;
+  --bo-bar-filter: none;
+}

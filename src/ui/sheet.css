@@ -1,0 +1,169 @@
+/* Bottom sheet, snackbar and empty state. */
+.bo-sheet-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.bo .bo-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: var(--bo-backdrop);
+  animation: bo-fade var(--bo-base);
+}
+.bo-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bo-sheet);
+  border-radius: var(--bo-radius-sheet) var(--bo-radius-sheet) 0 0;
+  box-shadow:
+    0 -1px 0 var(--bo-line-strong),
+    var(--bo-shadow);
+  animation: bo-rise var(--bo-slow) var(--bo-ease);
+}
+.bo-sheet.is-tall {
+  height: 88%;
+}
+.bo-sheet.is-half {
+  height: 62%;
+}
+.bo-sheet-grab {
+  flex: none;
+  touch-action: none;
+  cursor: grab;
+}
+.bo-sheet-grab > i {
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 4px;
+  background: var(--bo-line-strong);
+}
+.bo-sheet-title {
+  display: flex;
+  align-items: center;
+  gap: var(--bo-space-3);
+  min-height: 52px;
+  padding: 0 6px 0 var(--bo-space-4);
+}
+.bo-sheet-title h2 {
+  flex: 1;
+  min-width: 0;
+  font: var(--bo-type-heading);
+  font-size: 17px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bo-sheet-title > .bo-icon-button {
+  margin-left: -8px;
+}
+.bo-sheet-toolbar {
+  flex: none;
+  padding: 0 var(--bo-space-4) var(--bo-space-2);
+  border-bottom: 1px solid var(--bo-line);
+}
+.bo-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding-bottom: var(--bo-space-4);
+}
+.bo-sheet-footer {
+  flex: none;
+  display: flex;
+  gap: var(--bo-space-2);
+  padding: var(--bo-space-3) var(--bo-space-4) max(var(--bo-space-3), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--bo-line);
+}
+.bo-sheet-footer > * {
+  flex: 1;
+}
+@keyframes bo-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes bo-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.bo-snackbar {
+  position: absolute;
+  z-index: 60;
+  left: 12px;
+  right: 12px;
+  bottom: 88px;
+  display: flex;
+  align-items: center;
+  gap: var(--bo-space-3);
+  max-width: 420px;
+  min-height: 48px;
+  margin: 0 auto;
+  padding-left: var(--bo-space-4);
+  border-radius: 16px;
+  background: var(--bo-text);
+  color: var(--bo-canvas);
+  font: var(--bo-type-label);
+  font-weight: 550;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
+  animation: bo-pop var(--bo-base) var(--bo-ease);
+}
+.bo-snackbar > span {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+}
+.bo .bo-snackbar button {
+  min-height: 48px;
+  padding: 0 var(--bo-space-4);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@keyframes bo-pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.bo-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--bo-space-2);
+  padding: 48px var(--bo-space-5);
+  text-align: center;
+}
+.bo-empty h3 {
+  font: var(--bo-type-heading);
+}
+.bo-empty p {
+  max-width: 32ch;
+  margin-bottom: var(--bo-space-2);
+  color: var(--bo-text-2);
+}
+
+/* Phone on its side: sheets dock to the right so the picture stays in view. */
+@container bo-shell (orientation: landscape) {
+  .bo-sheet:is(.is-tall, .is-half) {
+    align-self: flex-end;
+    width: min(400px, 60%);
+    height: 100%;
+    border-radius: var(--bo-radius-sheet) 0 0 var(--bo-radius-sheet);
+  }
+  .bo-snackbar {
+    bottom: 20px;
+  }
+}

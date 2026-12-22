@@ -1,0 +1,163 @@
+/* Media card: square, edge to edge, words on the picture. */
+.bo-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--bo-grid-columns), minmax(0, 1fr));
+  gap: var(--bo-grid-gap);
+}
+.bo-card {
+  position: relative;
+  min-width: 0;
+}
+.bo .bo-card-media {
+  position: relative;
+  display: grid;
+  width: 100%;
+  aspect-ratio: var(--bo-media-ratio);
+  overflow: hidden;
+  border-radius: var(--bo-radius-media);
+  background: var(--bo-raised);
+  touch-action: pan-y;
+}
+.bo-card-media::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 56%;
+  background: var(--bo-scrim-card);
+  pointer-events: none;
+}
+.bo-card-media img {
+  transition:
+    opacity var(--bo-base),
+    transform var(--bo-slow) var(--bo-ease);
+}
+.bo-card-media:active img {
+  transform: scale(1.025);
+}
+.bo-card-detail {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--bo-on-card);
+  color: var(--bo-on-media);
+  font: var(--bo-type-micro);
+  pointer-events: none;
+}
+.bo .bo-card-more {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: var(--bo-tap);
+  height: var(--bo-tap);
+}
+.bo-card-more > span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--bo-on-card);
+  color: var(--bo-on-media);
+}
+.bo .bo-card-creator {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-width: calc(100% - 44px);
+  min-height: var(--bo-tap);
+  padding: 6px 4px 9px 10px;
+  color: var(--bo-on-media);
+}
+.bo-card-creator b {
+  font: var(--bo-type-label);
+  line-height: 17px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  /* A title without a space would otherwise be cut mid-letter instead of ending in an ellipsis. */
+  overflow-wrap: anywhere;
+}
+.bo-card-creator small {
+  font: var(--bo-type-meta);
+  color: var(--bo-on-media-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bo-card-creator em {
+  align-self: flex-start;
+  margin-bottom: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: var(--bo-type-micro);
+}
+.bo .bo-queue-button {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: var(--bo-tap);
+  height: var(--bo-tap);
+}
+.bo-queue-button > span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--bo-on-card);
+  box-shadow: inset 0 0 0 1px var(--bo-glass-line);
+  color: var(--bo-on-media);
+  transition:
+    transform var(--bo-base) var(--bo-ease),
+    background var(--bo-fast);
+}
+.bo-queue-button:active > span {
+  transform: scale(0.86);
+}
+.bo-queue-button[aria-pressed="true"] > span {
+  background: var(--bo-accent);
+  color: var(--bo-on-accent);
+  box-shadow: none;
+}
+.bo-card.is-opened .bo-card-media img {
+  opacity: 0.42;
+}
+.bo-card.is-blocked .bo-card-media img {
+  opacity: 0.16;
+  filter: grayscale(1);
+}
+.bo-card.is-blocked em {
+  background: var(--bo-danger);
+  color: #2a0908;
+}
+.bo-card.is-highlight .bo-card-media {
+  outline: var(--bo-highlight-width) solid var(--bo-highlight);
+  outline-offset: calc(-1 * var(--bo-highlight-width));
+}
+.bo-card.is-highlight em {
+  background: var(--bo-highlight);
+  color: #241500;
+}
+.bo-card.is-preserved .bo-card-media {
+  place-items: center;
+  padding-bottom: 24%;
+  color: var(--bo-text-3);
+  background: var(--bo-surface);
+}
+.bo-card.is-preserved .bo-card-media::after {
+  display: none;
+}

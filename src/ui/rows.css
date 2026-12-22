@@ -1,0 +1,200 @@
+/* Rows of people, albums and collections, and the headers above them. */
+.bo-thumb {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--bo-radius-thumb);
+  background: var(--bo-raised);
+}
+.bo-thumb.is-small {
+  width: 40px;
+  height: 40px;
+}
+.bo-thumb.is-round {
+  border-radius: 50%;
+}
+.bo-thumb.is-icon {
+  display: grid;
+  place-items: center;
+  color: var(--bo-text-2);
+}
+.bo-thumb.is-wide {
+  width: var(--bo-queue-thumb-width);
+  height: var(--bo-queue-thumb-height);
+}
+.bo-thumb > small {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font: var(--bo-type-micro);
+  font-size: 10.5px;
+}
+.bo-row-text {
+  flex: 1;
+  min-width: 0;
+  display: block;
+}
+.bo-row-text > :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bo-row-text b {
+  font: var(--bo-type-body);
+  font-weight: 550;
+}
+.bo-row-text > b > i {
+  margin-left: 4px;
+  font: var(--bo-type-meta);
+  font-style: normal;
+  color: var(--bo-text-3);
+}
+.bo-row-text > small {
+  font: var(--bo-type-meta);
+  color: var(--bo-text-2);
+}
+.bo-person {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding-right: 4px;
+}
+.bo .bo-person-open {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: var(--bo-space-3);
+  padding: 0 8px 0 var(--bo-space-4);
+}
+.bo-person-open img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  flex: none;
+}
+.bo-sync {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font: var(--bo-type-meta);
+  color: var(--bo-text-2);
+}
+.bo-sync > svg {
+  color: var(--bo-text-3);
+}
+.bo-sync > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bo-sync.is-syncing > svg {
+  color: var(--bo-accent);
+  animation: bo-pulse 800ms ease-in-out infinite alternate;
+}
+.bo-sync:is(.is-waiting, .is-preserved) > svg {
+  color: var(--bo-accent);
+}
+@keyframes bo-pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+.bo .bo-check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--bo-space-3);
+  width: 100%;
+  min-height: 62px;
+  padding: 6px var(--bo-space-4);
+}
+.bo .bo-check-row:active {
+  background: var(--bo-raised);
+}
+.bo-check {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1.5px var(--bo-text-3);
+  color: var(--bo-on-accent);
+}
+.bo-check-row[aria-checked="true"] .bo-check {
+  background: var(--bo-accent);
+  box-shadow: none;
+}
+.bo .bo-switch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--bo-space-4);
+  width: 100%;
+  min-height: 60px;
+  padding: 10px var(--bo-space-4);
+}
+.bo-switch-row .bo-row-text > small {
+  margin-top: 2px;
+  white-space: normal;
+}
+.bo-switch-row > i {
+  flex: none;
+  width: 46px;
+  height: 28px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bo-pressed);
+  box-shadow: inset 0 0 0 1px var(--bo-line-strong);
+  transition: background var(--bo-fast);
+}
+.bo-switch-row > i::before {
+  content: "";
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bo-text);
+  transition: transform var(--bo-fast) var(--bo-ease);
+}
+.bo-switch-row[aria-checked="true"] > i {
+  background: var(--bo-accent);
+  box-shadow: none;
+}
+.bo-switch-row[aria-checked="true"] > i::before {
+  background: var(--bo-on-accent);
+  transform: translateX(18px);
+}
+
+.bo-section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--bo-tap);
+  padding: 0 var(--bo-space-4);
+  color: var(--bo-text-2);
+}
+.bo-section-header h3 {
+  font: var(--bo-type-label);
+  color: var(--bo-text);
+  white-space: nowrap;
+}
+.bo-section-header > small {
+  min-width: 0;
+  font: var(--bo-type-meta);
+  color: var(--bo-text-3);
+}
+.bo-section-action {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
