@@ -60,7 +60,7 @@ Ops: `addRules`, `removeRules`, `setRules`, `setSettings`, `recordMarks` (ladder
 
 `src/platform/messages.ts` is the only client of the background page: `sendOp` (any op; sending its inverse is Undo), `pasteLinks`, `scanTabs`, `reportTabLoaded`, the saves and reactions below, and `openAdmin`, as a content script cannot open the add-on's pages itself. Each answers `{ ok, value }`. Paste and Scan take `preview` to count without writing, and import in one `queueAdd`, so one Undo takes an import back.
 
-Scan calls `tabs.query` with Erome URL patterns and `tabs.remove`; neither needs the `tabs` permission, because a URL query returns only tabs under the Erome host permission. Paste asks the same way for the tabs showing a pasted album or profile, so that either import can close them. The background-tab catch, off by default, queues and closes a tab whose content script reports an album or profile while the tab is not in front.
+Scan calls `tabs.query` with Erome URL patterns and `tabs.remove`; neither needs the `tabs` permission, because a URL query returns only tabs under the Erome host permission. On Android a tab restored after a browser start has no Gecko window until it is opened, so `tabs.query` leaves it out (Mozilla bug 1583281); on Waterfox 1.2.13 the `tabs` permission with `<all_urls>` changed nothing. Paste asks the same way for the tabs showing a pasted album or profile, so that either import can close them. The background-tab catch, off by default, queues and closes a tab whose content script reports an album or profile while the tab is not in front.
 
 ## Saves and the library
 

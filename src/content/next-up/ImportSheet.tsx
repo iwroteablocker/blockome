@@ -1,4 +1,4 @@
-/** Import into Next Up: the loaded Erome tabs, or any pasted text such as "Share all tabs". */
+/** Import into Next Up: the loaded Erome tabs, or any pasted text such as the tab tray's links. */
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { IMPORT_PREVIEW_DELAY_MS } from "../../config/tunables";
@@ -149,14 +149,19 @@ export function ImportSheet({ shell }: { shell: Shell }) {
           <Icon name="phone" size={22} />
           <span>
             <b>Scan open Erome tabs</b>
-            <small>Finds tabs loaded since the browser started. Android hides sleeping ones.</small>
+            <small>
+              Finds the tabs that are awake. Android hides sleeping tabs from add-ons: paste those.
+            </small>
           </span>
           <Icon name={isScan ? "check" : "chevronRight"} size={18} />
         </button>
         <CatchSwitch shell={shell} />
         <label class="bo-paste">
-          <b>Paste links</b>
-          <small>In the tab tray: menu, Share all tabs, Copy. Then paste here.</small>
+          <b>Paste links, sleeping tabs too</b>
+          <small>
+            In the tab tray: menu, Select all. Then menu, Share, Copy to clipboard. Sleeping tabs
+            stay open after the import: close them in the tray.
+          </small>
           <textarea
             rows={5}
             value={source?.kind === "paste" ? source.text : ""}

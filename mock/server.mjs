@@ -122,7 +122,18 @@ const profileHead = (name) => `<div id="user">
   <div class="text-center"><h1 class="username">${name}</h1></div>
 </div>`;
 
-const AGE_NOTICE = `<div id="disclaimer" style="position:fixed;inset:0;background:#fff"><button class="enter" onclick="document.getElementById('disclaimer').remove()">Enter</button></div>`;
+/**
+ * `?notice` asks for Erome's 18+ notice, shown until this browser has accepted it. Accepting takes
+ * it off the page in place, as Erome does; with `?notice=reload` the page loads again instead.
+ */
+const ACCEPTED_COOKIE = "mock_disclaimer=1";
+function ageNotice(url, isAccepted) {
+  const mode = url.searchParams.get("notice");
+  if (mode === null || isAccepted) return "";
+  const clear =
+    mode === "reload" ? "location.reload()" : "document.getElementById('disclaimer').remove()";
+  return `<div id="disclaimer" style="position:fixed;inset:0;background:#fff"><button class="enter" onclick="fetch('/user/disclaimer',{method:'POST'}).then(()=>${clear})">Enter</button></div>`;
+}
 
 function layout({ title, head = "", body, guest }) {
   return `<!doctype html>
@@ -139,7 +150,7 @@ function layout({ title, head = "", body, guest }) {
 }
 
 /** Erome leaves the grid out altogether when a list is empty; its tabs stay. */
-function listPage(url, options) {
+function listPage(url, isAccepted, options) {
   const { title, path, entries, byline, kind } = options;
   const { pageCount = PAGE_COUNT, top = "", extraClass = "" } = options;
   const page = Number(url.searchParams.get("page") ?? "1");
@@ -156,7 +167,7 @@ function listPage(url, options) {
     title,
     head,
     guest: url.searchParams.get("as") === "guest",
-    body: `${url.searchParams.has("notice") ? AGE_NOTICE : ""}${top}${tabs(kind)}${listed.length > 0 ? grid : "<p>No results</p>"}`,
+    body: `${ageNotice(url, isAccepted)}${top}${tabs(kind)}${listed.length > 0 ? grid : "<p>No results</p>"}`,
   });
 }
 
@@ -191,7 +202,7 @@ function reactionButtons(entry, isGuest, reactions) {
   return `${button("like")}\n${button("repost")}`;
 }
 
-function albumPage(url, index, isGuest, reactions) {
+function albumPage(url, index, { isGuest, reactions, isAccepted }) {
   const entry = album(index);
   const mediaBase = url.searchParams.get("media") === "offsite" ? "https://media.invalid" : "";
   const media = [
@@ -216,7 +227,7 @@ function albumPage(url, index, isGuest, reactions) {
   return layout({
     title: entry.title,
     guest: isGuest,
-    body: `${url.searchParams.has("notice") ? AGE_NOTICE : ""}<div class="user-profile">${personLinks(entry.user)}</div>
+    body: `${ageNotice(url, isAccepted)}<div class="user-profile">${personLinks(entry.user)}</div>
 <h1 class="album-title-page">${escapeHtml(entry.title)}</h1>
 ${save}
 ${reactionButtons(entry, isGuest, reactions)}
@@ -342,13 +353,14 @@ async function handleActions(request, response, path, { collections, reactions, 
   return false;
 }
 
-function handlePage(url, response, { isGuest, reactions, removed }) {
+function handlePage(url, response, state) {
+  const { removed, isAccepted } = state;
   const path = url.pathname;
   if (path === "/" || path === "/explore" || path === "/explore/new") {
     const offset = path === "/explore/new" ? 500 : 0;
     const entries = (page) => albumsFor(offset, page);
     const options = { title: "Explore", path, kind: "explore", byline: () => "full", entries };
-    return html(response, 200, listPage(url, options));
+    return html(response, 200, listPage(url, isAccepted, options));
   }
   if (path === "/search") {
     const offset = url.searchParams.get("o") === "new" ? 300 : 200;
@@ -361,7 +373,7 @@ function handlePage(url, response, { isGuest, reactions, removed }) {
     return html(
       response,
       200,
-      listPage(url, {
+      listPage(url, isAccepted, {
         title: "Search",
         path,
         kind: "search",
@@ -376,7 +388,7 @@ function handlePage(url, response, { isGuest, reactions, removed }) {
     const index = /^mk(\d{6})$/.exec(albumMatch[1]);
     if (!index || removed.has(albumMatch[1]))
       return html(response, 410, layout({ title: "Gone", body: "<h1>410</h1>" }));
-    return html(response, 200, albumPage(url, Number(index[1]), isGuest, reactions));
+    return html(response, 200, albumPage(url, Number(index[1]), state));
   }
   const profile = /^\/(creator-\d{2})$/.exec(path);
   if (profile) {
@@ -392,7 +404,7 @@ function handlePage(url, response, { isGuest, reactions, removed }) {
     return html(
       response,
       200,
-      listPage(url, {
+      listPage(url, isAccepted, {
         title: profile[1],
         path,
         kind: "profile",
@@ -442,8 +454,12 @@ async function route(request, response, context) {
     return response.writeHead(200, { "content-type": "image/svg+xml" }).end(svg(thumb[1]));
   }
   if (path === "/__frame") return html(response, 200, framePage(url));
+  if (path === "/user/disclaimer") {
+    return response.writeHead(200, { "set-cookie": `${ACCEPTED_COOKIE}; Path=/` }).end();
+  }
   const isGuest = context.isGuest || url.searchParams.get("as") === "guest";
-  const state = { collections, reactions, removed, isGuest };
+  const isAccepted = (request.headers.cookie ?? "").includes(ACCEPTED_COOKIE);
+  const state = { collections, reactions, removed, isGuest, isAccepted };
   if ((await handleActions(request, response, path, state)) !== false) return;
   if (handlePage(url, response, state) !== false) return;
   html(response, 404, layout({ title: "Not found", body: "<h1>404</h1>" }));

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preac
 import { CaptureSheet } from "../dev/CaptureSheet";
 import { settingsOf } from "../domain/ops";
 import { ALL_SHARD_KEYS, KEYS } from "../domain/schema";
+import { onAgeNoticeCleared } from "../erome/age-notice";
 import type { PageFailure } from "../erome/page-source";
 import type { Reactions } from "../erome/reactions";
 import { eromeUrl, parseEromeRoute } from "../erome/routes";
@@ -67,6 +68,12 @@ export function ShellFrame(props: {
 
   const isCovering = !isRaw && !failure;
   useLayoutEffect(() => setHostMode(isCovering ? "cover" : "overlay"), [isCovering]);
+
+  /** Accepting the notice is all it takes to get the shell; a Raw the user chose stays Raw. */
+  useEffect(
+    () => (failure === "age_notice" ? onAgeNoticeCleared(document, props.onRetry) : undefined),
+    [failure],
+  );
 
   /**
    * After a reload, Back and Forward can name a page this document does not hold: an album's

@@ -1,6 +1,6 @@
 {
   "name": "block-ome",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "license": "MIT",
   "description": "Firefox and Waterfox Android extension for browsing Erome: rules, Next Up, reel, saves.",

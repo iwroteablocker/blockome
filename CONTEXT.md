@@ -28,7 +28,7 @@
 
 **Next Up** — the user's queue, in two lists: albums to watch and profiles to browse. The reel drains the album list; a queued profile opens its grid so the user picks.
 
-**Import** — adding Erome links to Next Up in one undoable step, from loaded tabs (Scan) or from pasted text such as the browser's "Share all tabs" list (Paste).
+**Import** — adding Erome links to Next Up in one undoable step, from loaded tabs (Scan) or from pasted text such as the links the browser's tab tray shares (Paste).
 
 **Skipped** — an album that left Next Up in its first clip before 8 seconds of it were played. **Played** is any other album the reel took from Next Up, and a queued profile that was opened. **Removed** is one the user took off.
 

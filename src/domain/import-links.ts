@@ -55,7 +55,7 @@ export function collectLinks(sources: readonly (readonly EromeLink[])[]): Parsed
   return { albums: [...albums], profiles: [...profiles.values()], skippedDuplicates, ignoredLines };
 }
 
-/** Parses any text, such as the browser's "Share all tabs" list, one line per source. */
+/** Parses any text, such as the links the browser's tab tray shares, one line per source. */
 export function parseLinks(text: string): ParsedLinks {
   const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "");
   return collectLinks(lines.map(findEromeLinks));

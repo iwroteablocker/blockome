@@ -1,6 +1,6 @@
 /** The way out in a real Firefox: Raw by choice, Raw as a fallback, and the dev capture button. */
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { fullscreenSettled } from "./reel";
 import { cards, launchShell, sheet } from "./shell";
 import type { ShellSession } from "./shell";
@@ -68,11 +68,59 @@ describe("Raw", () => {
 });
 
 describe("Erome's age notice", () => {
-  it("is never covered: the shell waits until the user has accepted it", async () => {
+  const NOTICE = "Erome asks you to accept its age notice first.";
+  const enter = () => session.page.getByRole("button", { name: "Enter" });
+
+  beforeEach(() => session.context.clearCookies());
+
+  it("is never covered or answered for the user", async () => {
     await session.open("/explore?notice=1");
-    await session.page.getByText("Erome asks you to accept its age notice first.").waitFor();
-    await session.page.getByRole("button", { name: "Enter" }).click();
-    await session.page.getByRole("button", { name: "Try block-ome again" }).click();
+    await session.page.getByText(NOTICE).waitFor();
+    expect(await enter().isVisible()).toBe(true);
+    expect(await nativePage()).toMatchObject({ isVisible: true });
+    expect(session.mock.requests).not.toContain("POST /user/disclaimer");
+  });
+
+  it.each([
+    ["a list, when it goes in place", "/explore?notice=1", ".bo-card"],
+    ["a list, when the page loads again", "/explore?notice=reload", ".bo-card"],
+    ["an album, when it goes in place", "/a/mk000001?notice=1", ".bo-rail"],
+    ["an album, when the page loads again", "/a/mk000001?notice=reload", ".bo-rail"],
+  ])("gives way to the shell without another tap on %s", async (_name, path, content) => {
+    await session.open(path);
+    await session.page.getByText(NOTICE).waitFor();
+    await enter().click();
+    await session.page.locator(content).first().waitFor();
+    expect(await nativePage()).toMatchObject({ isVisible: false, scrolls: false });
+    expect(await session.page.locator(".bo-raw-return").count()).toBe(0);
+  });
+
+  it("leaves the first frame after it to the shell, not to Erome's page", async () => {
+    await session.open("/explore?notice=1");
+    await session.page.getByText(NOTICE).waitFor();
+    const visibility = await session.page.evaluate(async () => {
+      document.querySelector("#disclaimer")?.remove();
+      await new Promise(requestAnimationFrame);
+      return getComputedStyle(document.body).visibility;
+    });
+    expect(visibility).toBe("hidden");
+  });
+
+  it.each([
+    ["in place", "/explore?notice=1"],
+    ["by loading the page again", "/explore?notice=reload"],
+  ])("keeps a Raw the user chose when it goes %s", async (_name, path) => {
+    await session.open("/explore");
+    await toRaw();
+    await session.open(path);
+    await enter().click();
+    await enter().waitFor({ state: "detached" });
+    await session.page.getByRole("button", { name: "Back to block-ome" }).waitFor();
+    // The shell would be up by the next frame, as the test above shows.
+    await session.page.evaluate(() => new Promise(requestAnimationFrame));
+    expect(await nativePage()).toMatchObject({ isVisible: true });
+    expect(await cards(session.page).count()).toBe(0);
+    await toShell();
     await cards(session.page).first().waitFor();
   });
 });
