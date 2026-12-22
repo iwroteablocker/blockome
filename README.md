@@ -2,17 +2,42 @@
 
 A browser extension that gives [Erome](https://www.erome.com), an adult media site, a layout made for a phone, with your own filters built in. It runs in Firefox and Waterfox for Android, and in Firefox on desktop.
 
+- **[Install on Mozilla Add-ons](https://addons.mozilla.org/en-US/firefox/addon/block-ome/)** (Firefox 140 or newer, 142 or newer on Android)
+- **[Feature walkthrough and how-to guide](https://iwroteablocker.github.io/blockome/)**
+
+## Why this exists
+
+This started as a simple blocking extension I built for myself. Then I vibecoded another iteration, and it turned into a whole mobile-first interface for Erome.
+
+Erome has great content. Its interface is horrible, especially on a phone, and especially when you want to find things and play them. I figured other people using Firefox or Waterfox might want the fix too, so here it is.
+
+## What it does
+
 - **Block and highlight** by creator, title word, tag or single album. Blocked albums are hidden, or dimmed with the reason.
 - **Next Up** is a queue of albums and profiles. Add to it from any card, or import the Erome tabs you already have open by scanning them or pasting a tab list.
 - **Reel** plays albums fullscreen. Swipe up for the next clip; the next album follows.
 - **Library** holds your collections and tags on the device, with a backup file you can export and restore. When you are logged in, saves are also sent to your Erome collections.
 - **Raw** shows Erome's own page, with no rules and no block-ome layout.
 
-## Install
+## Screenshots
 
-**<https://addons.mozilla.org/en-US/firefox/addon/block-ome/>**
+The album pictures are neutral placeholders (plain shapes), and the titles, creators, tags and words are made up.
 
-Needs Firefox 140 or newer, or 142 or newer on Android.
+**Browse in two columns, then watch fullscreen in the reel.**
+
+![Two-column album grid next to the fullscreen reel](docs/screenshots/browse-and-reel.png)
+
+**Block or highlight a creator or title word from any card. Rules keeps them in one place.**
+
+![Highlight options for an album next to the list of blocked words](docs/screenshots/block-and-highlight.png)
+
+**Line albums up in Next Up, and import the tabs you already have open.**
+
+![The Next Up queue next to the tab import sheet](docs/screenshots/next-up-and-import.png)
+
+**Collections stay on your device. A deleted album keeps its title, creator and tags.**
+
+![The Library next to a saved album that Erome has deleted](docs/screenshots/library.png)
 
 ## Privacy and limits
 
@@ -31,7 +56,7 @@ block-ome is an independent project and is not affiliated with Erome.
 You need Node 24, npm 11 and git.
 
 ```sh
-git clone <this repository> block-ome
+git clone https://github.com/iwroteablocker/blockome.git block-ome
 cd block-ome
 npm ci
 npm run check
