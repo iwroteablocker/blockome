@@ -111,9 +111,11 @@ describe("album page", () => {
 
   it("points Save at the account prompt when logged out", async () => {
     const { document } = await page("/a/mk000001?as=guest");
-    expect(document.querySelector(".save-collection")?.getAttribute("data-target")).toBe(
+    expect(document.querySelector("#album-mk000001")?.getAttribute("data-target")).toBe(
       "#needAccount",
     );
+    expect(document.querySelector(".save-collection, .album-like, .user-follow")).toBeNull();
+    expect(document.querySelector("#nav-sign-in")).not.toBeNull();
   });
 
   it("answers 410 for a removed album", async () => {
@@ -146,17 +148,18 @@ describe("video CDN rule", () => {
 });
 
 describe("collection endpoints", () => {
+  const numberOf = (albumId: string) => String(7_000_000 + Number(albumId.slice(2)));
   const checked = async (albumId: string) => {
     const { document } = await page(`/collections/modal/save/${albumId}`);
     const row = document.querySelector("input.checkbox-collection[data-collection='c101']");
-    expect(row?.getAttribute("data-album")).toBe(albumId);
+    expect(row?.getAttribute("data-album")).toBe(numberOf(albumId));
     return row?.hasAttribute("checked");
   };
   const toggle = (albumId: string, token: string) =>
     fetch(`${mock.origin}/c/c101/add-album`, {
       method: "POST",
       headers: { "x-csrf-token": token, "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ album_id: albumId }),
+      body: new URLSearchParams({ album_id: numberOf(albumId) }),
     });
 
   it("toggles membership with a valid CSRF token", async () => {
@@ -182,7 +185,7 @@ describe("collection endpoints", () => {
 
   it("unsaves an album from every collection", async () => {
     await toggle("mk000009", "mock-csrf-token");
-    const response = await fetch(`${mock.origin}/collections/unsave/mk000009`, {
+    const response = await fetch(`${mock.origin}/collections/unsave/7000009`, {
       method: "POST",
       headers: { "x-csrf-token": "mock-csrf-token" },
     });

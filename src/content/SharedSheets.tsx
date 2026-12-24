@@ -9,7 +9,10 @@ import type { Shell } from "./shell";
 export function SharedSheets({ shell }: { shell: Shell }) {
   switch (shell.sheet?.type) {
     case "queue":
-      return <NextUpSheet shell={shell} startTab={shell.sheet.tab} />;
+      // Over the reel it also offers the album on screen, so `ReelSheets` draws it there.
+      return shell.albumId === null ? (
+        <NextUpSheet shell={shell} startTab={shell.sheet.tab} />
+      ) : null;
     case "import":
       return <ImportSheet shell={shell} />;
     case "backup":

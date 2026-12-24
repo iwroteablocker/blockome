@@ -73,6 +73,8 @@ export function ShellReel(props: {
       onNext={goOn}
       startClip={stop.clip}
       onClip={(clip) => (stop.clip = clip)}
+      hasLeftQueue={stop.hasLeftQueue}
+      onLeftQueue={() => (stop.hasLeftQueue = true)}
       albums={props.albums}
       onRetry={retry}
     />

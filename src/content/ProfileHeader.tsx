@@ -1,9 +1,10 @@
-/** Top of a creator's page: queue the profile, star the creator, block them, pick a tab. */
+/** Top of a creator's page: queue the profile, star, follow or block the creator, pick a tab. */
 
 import { useEffect } from "preact/hooks";
 import { findRules } from "../domain/rules";
 import { queueOf, rulesOf } from "../domain/ops";
 import { profileKey } from "../domain/queue";
+import type { Follow } from "../erome/follow";
 import type { ListRoute, ProfileTab } from "../erome/routes";
 import { Icon } from "../ui/icon";
 import { Button, IconButton, Segmented, ToggleTile } from "../ui/primitives";
@@ -15,11 +16,14 @@ import {
   toggleRule,
   toggleStarredCreator,
 } from "./actions";
-import { isBlocked } from "./album-view";
+import { isRuledOut } from "./album-view";
 import type { AlbumView } from "./album-view";
+import { FullscreenButton } from "./FullscreenButton";
 import { openQueuedProfile, takeOpenedProfile } from "./next-up/opened-profile";
 import type { Shell } from "./shell";
-import { BarActions } from "./TopBar";
+import { BarActions, BypassChip } from "./TopBar";
+import type { Bypass } from "./TopBar";
+import { useFollow } from "./use-follow";
 
 const TABS = [
   { value: "all", label: "All" },
@@ -27,13 +31,19 @@ const TABS = [
   { value: "reposts", label: "Reposts" },
 ] as const satisfies { value: ProfileTab; label: string }[];
 
-export function ProfileBar(props: { shell: Shell; name: string; hiddenCount: number }) {
+export function ProfileBar(props: {
+  shell: Shell;
+  name: string;
+  hiddenCount: number;
+  isBypassed: boolean;
+}) {
   const { shell } = props;
   return (
     <header class="bo-title-bar">
       <IconButton icon="chevronLeft" label="Back" onPress={shell.goBack} />
       <h1>{shell.labels.creator(props.name)}</h1>
-      <BarActions shell={shell} hiddenCount={props.hiddenCount} />
+      <FullscreenButton />
+      <BarActions shell={shell} hiddenCount={props.hiddenCount} isBypassed={props.isBypassed} />
     </header>
   );
 }
@@ -58,7 +68,11 @@ export function ProfileHeader(props: {
   shell: Shell;
   route: Extract<ListRoute, { kind: "profile" }>;
   avatar: string | null;
+  follow: Follow;
+  onFollow: (follow: Follow) => void;
   views: readonly AlbumView[];
+  hiddenCount: number;
+  bypass: Bypass;
 }) {
   const { shell, route, views } = props;
   const { state, labels, run } = shell;
@@ -67,7 +81,9 @@ export function ProfileHeader(props: {
   const isCreatorBlocked = findRules(rulesOf(state), block).length > 0;
   const isQueued = isProfileQueued(state, name);
   const isStarred = isCreatorStarred(state, name);
-  const unopened = views.filter((view) => !isBlocked(view) && !view.isOpened);
+  const following = useFollow(shell, name, props.follow, props.onFollow);
+  // Bypassed or not, what the rules block stays off Next Up's to-do: it would be passed over there.
+  const unopened = views.filter((view) => !isRuledOut(view) && !view.isOpened);
   const waiting = unopened.filter((view) => !view.isQueued).map((view) => view.card);
 
   useEffect(() => {
@@ -115,9 +131,18 @@ export function ProfileHeader(props: {
           isOn={isStarred}
           onPress={() => run(toggleStarredCreator(state, name))}
         />
+        {following && (
+          <ToggleTile
+            icon={following.isFollowing ? "check" : "people"}
+            title={following.isFollowing ? "Following" : "Follow"}
+            detail={following.isBusy ? "Asking Erome" : "On your Erome account, stars them too"}
+            isOn={following.isFollowing}
+            onPress={following.toggle}
+          />
+        )}
       </div>
       <p class="bo-profile-note">
-        Next Up is a to-do list you work through. A star stays until you remove it.
+        Next Up is a to-do list you work through. A star stays until you remove it or unfollow.
       </p>
       <div class="bo-wide-action">
         <Button
@@ -138,6 +163,7 @@ export function ProfileHeader(props: {
           options={TABS}
           onChange={(tab) => shell.goTo({ ...route, tab })}
         />
+        <BypassChip shell={shell} hiddenCount={props.hiddenCount} bypass={props.bypass} />
       </div>
     </>
   );

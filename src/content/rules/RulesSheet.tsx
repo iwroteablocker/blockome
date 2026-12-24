@@ -9,6 +9,8 @@ import { Button, Segmented } from "../../ui/primitives";
 import { Sheet } from "../../ui/sheet";
 import { sheetSize } from "../shell";
 import type { Shell } from "../shell";
+import { BlockedHere } from "./BlockedHere";
+import type { ListPageRules } from "./BlockedHere";
 import { groupOf, matchesText, RULE_GROUPS } from "./rule-groups";
 import type { RuleGroup } from "./rule-groups";
 import { GroupChips, RuleField } from "./RuleField";
@@ -30,7 +32,13 @@ function useCountedRules(shell: Shell, albums: readonly AlbumFacts[]): CountedRu
   );
 }
 
-export function RulesSheet({ shell, albums }: { shell: Shell; albums: readonly AlbumFacts[] }) {
+export function RulesSheet(props: {
+  shell: Shell;
+  albums: readonly AlbumFacts[];
+  /** The list under the sheet, left out over the reel. */
+  page?: ListPageRules | undefined;
+}) {
+  const { shell, albums, page } = props;
   const counted = useCountedRules(shell, albums);
   const [view, setView] = useState<View>("block");
   const [chosen, setChosen] = useState<RuleGroup>("word");
@@ -86,6 +94,9 @@ export function RulesSheet({ shell, albums }: { shell: Shell; albums: readonly A
     >
       {!settingsOf(shell.state).enabled && (
         <p class="bo-sheet-note">Filtering is off in the add-on's settings, so no rule applies.</p>
+      )}
+      {page && view === "block" && text === "" && (
+        <BlockedHere shell={shell} albums={albums} page={page} />
       )}
       {kind ? (
         <RuleList

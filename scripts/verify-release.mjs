@@ -16,11 +16,11 @@ const RELEASE_DIR = join(ROOT, "dist/release");
 const DEV_DIR = join(ROOT, "dist/dev");
 
 /** Release code and styles, icons excluded. Raise deliberately when a slice adds a surface. */
-const SIZE_BUDGET_BYTES = 500_000;
+const SIZE_BUDGET_BYTES = 530_000;
 /** esbuild names every bundled module in a comment; dev-only modules live in src/dev/. */
 const DEV_MODULE_MARKER = "// src/dev/";
 /** The dev-only Capture button's label; its absence proves the button itself is gone. */
-const CAPTURE_LABEL = "Capture DOM structure";
+const CAPTURE_LABEL = "Open capture";
 /** Exactly what a release may ask for; any change needs the maintainer's approval. */
 const RELEASE_PERMISSIONS = ["storage", "https://www.erome.com/*"];
 /** The only pages the content script may run on. */
@@ -94,7 +94,7 @@ if ((await bundleText(RELEASE_DIR)).includes(DEV_MODULE_MARKER)) {
   fail("release bundle contains dev-only modules (src/dev/)");
 }
 if ((await bundleText(RELEASE_DIR)).includes(CAPTURE_LABEL)) {
-  fail("release bundle contains the Capture DOM button");
+  fail("release bundle contains the Capture button");
 }
 for (const marker of [DEV_MODULE_MARKER, CAPTURE_LABEL]) {
   if (!(await bundleText(DEV_DIR)).includes(marker)) {

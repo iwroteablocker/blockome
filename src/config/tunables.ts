@@ -53,9 +53,10 @@ export const REEL_HOLD_MS = 380;
 export const REEL_SLOP_PX = 10;
 export const REEL_HOLD_RATE = 2;
 
-/** A second tap on the same outer part of the picture within this time seeks. */
-export const DOUBLE_TAP_MS = 250;
-export const DOUBLE_TAP_ZONE = 0.4;
+/** A second tap coming down within this time of the first makes a double tap, which seeks. */
+export const DOUBLE_TAP_MS = 330;
+/** After a seek, a further tap on the same side within this time seeks again. */
+export const SEEK_BURST_MS = 650;
 export const TAP_SEEK_S = 10;
 
 /** One arrow key press on the scrubber. */

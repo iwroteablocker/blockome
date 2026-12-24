@@ -11,12 +11,13 @@ export function useSnapScroll(count: number, start: number) {
   const target = useRef(start);
   const [index, setIndex] = useState(start);
   const [settled, setSettled] = useState(start);
+  const [jumps, setJumps] = useState(0);
 
-  // Before the first paint, or the slide above would flash by.
+  // Before the paint, or the slide above would flash by.
   useLayoutEffect(() => {
     const element = scroller.current;
-    element?.scrollTo({ top: start * element.clientHeight, behavior: "instant" });
-  }, []);
+    element?.scrollTo({ top: target.current * element.clientHeight, behavior: "instant" });
+  }, [jumps]);
 
   useEffect(() => {
     const element = scroller.current;
@@ -58,5 +59,16 @@ export function useSnapScroll(count: number, start: number) {
   );
   const step = useCallback((by: number) => goTo(target.current + by), [goTo]);
 
-  return { scroller, index, settled, goTo, step };
+  /**
+   * Stays on what is on screen when slides come or go around it, `slide` being its new place. The
+   * index changes in the same render as the slides, so no other slide counts as shown meanwhile.
+   */
+  const jumpTo = useCallback((slide: number) => {
+    target.current = slide;
+    setIndex(slide);
+    setSettled(slide);
+    setJumps((count) => count + 1);
+  }, []);
+
+  return { scroller, index, settled, goTo, step, jumpTo };
 }

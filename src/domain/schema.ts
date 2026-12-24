@@ -77,6 +77,7 @@ export type HistoryShard = Record<string, Mark>;
 /**
  * A collection as the user sees it, kept on this device. With an `eromeId` it mirrors that Erome
  * collection, and `pending` lists the albums added or removed here that Erome has yet to confirm.
+ * `scope: "device"` keeps one off Erome altogether until the user sends it there.
  */
 export type LocalCollection = {
   id: string;
@@ -85,12 +86,14 @@ export type LocalCollection = {
   createdAt: number;
   eromeId?: string;
   pending?: string[];
+  scope?: "device";
 };
 
 /**
  * Things the user keeps locally: collections, per-album tags, starred creators, pinned tags.
  * `albumMeta` is what pages showed of the saved albums: it filters without a fetch, and it is
- * what is left of an album Erome removes.
+ * what is left of an album Erome removes. `liked` and `reposted` are the albums Erome has shown to
+ * be so, newest last; one missing there may also just not have been looked at.
  */
 export type Library = {
   collections: LocalCollection[];
@@ -98,6 +101,8 @@ export type Library = {
   starredCreators: string[];
   pinnedTags: string[];
   albumMeta: Record<string, AlbumMeta>;
+  liked: string[];
+  reposted: string[];
 };
 
 export const EMPTY_LIBRARY: Library = {
@@ -106,6 +111,8 @@ export const EMPTY_LIBRARY: Library = {
   starredCreators: [],
   pinnedTags: [],
   albumMeta: {},
+  liked: [],
+  reposted: [],
 };
 
 /**

@@ -1,4 +1,4 @@
-/** A creator's page in a real Firefox: queue against star, reposts, and blocking the creator. */
+/** A creator's page in a real Firefox: queue, star and follow, reposts, blocking the creator. */
 
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { censoredLabel } from "../src/dev/censor";
@@ -41,6 +41,61 @@ it("queues the profile and stars the creator separately, and both last across a 
   await tile(/^In Next Up/).click();
   await expect.poll(profiles).toEqual([]);
   expect(await starred()).toEqual([CREATOR]);
+});
+
+it("follows on Erome and stars with it, and takes both back", async () => {
+  const start = session.mock.requests.length;
+  const posts = () =>
+    session.mock.requests.slice(start).filter((line) => line.startsWith("POST /user/"));
+  await tile(/^Starred/).click();
+  await tile(/^Star creator/).click();
+  await expect.poll(starred).toEqual([CREATOR]);
+  // A star is the user's own: neither tap told Erome anything.
+  expect(posts()).toEqual([]);
+  await tile(/^Starred/).click();
+  await expect.poll(starred).toEqual([]);
+
+  await session.screenshot("profile-follow-390.png");
+  await tile(/^Follow(?!ing)/).click();
+  await expect.poll(() => tile(/^Following/).getAttribute("aria-pressed")).toBe("true");
+  expect(posts()).toEqual(["POST /user/follow/1000003"]);
+  expect(await starred()).toEqual([CREATOR]);
+  expect(await overflow(session.page)).toBe(0);
+  await session.screenshot("profile-following-390.png");
+
+  await undo(session.page);
+  await tile(/^Follow(?!ing)/).waitFor();
+  await expect.poll(starred).toEqual([]);
+
+  await tile(/^Follow(?!ing)/).click();
+  await tile(/^Following/).waitFor();
+  await session.page.getByRole("button", { name: "Show Erome's own page" }).click();
+  await session.page.getByRole("button", { name: "Back to block-ome" }).click();
+  await tile(/^Following/).waitFor();
+  await session.page.reload();
+  await tile(/^Following/).click();
+  await tile(/^Follow(?!ing)/).waitFor();
+  expect(posts().at(-1)).toBe("POST /user/unfollow/1000003");
+  await expect.poll(starred).toEqual([]);
+});
+
+it("says why a follow did not go through, and sends nothing for a guest", async () => {
+  session.mock.failNext("/user/follow/", "419");
+  await tile(/^Follow(?!ing)/).click();
+  await session.page.getByText("Nothing changed. Erome wants this page reloaded first.").waitFor();
+  expect(await tile(/^Follow(?!ing)/).getAttribute("aria-pressed")).toBe("false");
+  session.mock.setGuest(true);
+  await session.page.reload();
+  const start = session.mock.requests.length;
+  await tile(/^Follow(?!ing)/).click();
+  await session.page.getByText("Log in on Erome first.").waitFor();
+  expect(session.mock.requests.slice(start).filter((line) => line.startsWith("POST"))).toEqual([]);
+  session.mock.setGuest(false);
+  await session.open("/creator-00");
+  await cards(session.page).first().waitFor();
+  expect(await tile(/^Follow/).count()).toBe(0);
+  await session.open(`/${CREATOR}`);
+  await cards(session.page).first().waitFor();
 });
 
 it("queues every unopened album the rules let through, as one undoable step", async () => {

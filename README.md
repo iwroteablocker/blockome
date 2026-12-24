@@ -46,7 +46,7 @@ The album pictures are neutral placeholders (plain shapes), and the titles, crea
 - Two permissions: `storage` and `https://www.erome.com/*`.
 - It does not download Erome's photos or videos. If Erome deletes an album you saved, you keep its title, creator and tags, not the clips.
 - Filtering happens in your browser. Erome still serves its pages and sees your visits as it would without the extension, so this is not a privacy tool or a parental control.
-- Saving to an Erome account, Like, Repost, and the lists of reposters and commenters have not been confirmed on a live logged-in account. A save that does not reach Erome stays on your device.
+- Saving to an Erome account, Like, Repost and Follow use the requests Erome's own pages were recorded sending, but the extension's have not been confirmed on a live account yet. A save that does not reach Erome stays on your device. The list of reposters stays empty on the live site for now.
 - Erome can change its pages at any time. When the extension cannot read a page, it shows Erome's own page and says why.
 
 block-ome is an independent project and is not affiliated with Erome.

@@ -137,6 +137,7 @@ describe("Like and Repost", () => {
     expect(await tile(/^Liked/).getAttribute("aria-pressed")).toBe("true");
     await tile(/^Repost/).click();
     await expect.poll(() => tile(/^Reposted/).count()).toBe(1);
+    await session.screenshot("save-reactions-390.png");
     await sheet(session.page).getByRole("button", { name: "Done" }).click();
     await sheet(session.page).waitFor({ state: "detached" });
     await button(session.page, "Save this album").click();

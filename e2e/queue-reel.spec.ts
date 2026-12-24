@@ -3,8 +3,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { album } from "../mock/server.mjs";
 import type { Queue, QueueHistory } from "../src/domain/schema";
+import { VIEWPORT } from "./firefox";
 import { button, counter, fullscreenSettled, playing, readReel, reel } from "./reel";
-import { cards, launchShell, nav, sheet } from "./shell";
+import { cards, launchShell, nav, overflow, sheet, sheetOverflow } from "./shell";
 import type { ShellSession } from "./shell";
 
 const QUEUED_AT = 1_700_000_000_000;
@@ -59,6 +60,67 @@ beforeEach(() => seedQueue([2, 3, 5]));
 afterAll(async () => {
   await session?.close();
   expect(session.errors).toEqual([]);
+});
+
+describe("an album that is good, but not for now", () => {
+  const strip = () => sheet(session.page).getByRole("region", { name: "This album" });
+  const openNextUp = async () => {
+    await button(session.page, /^Next Up/).click();
+    await strip().waitFor();
+  };
+  const closeSheet = async () => {
+    await button(session.page, "Close").last().click();
+    await sheet(session.page).waitFor({ state: "detached" });
+  };
+  const arrive = async (index: number) => {
+    await expect.poll(path).toBe(`/a/${album(index).id}`);
+    await reel(session.page).locator(".bo-rail").waitFor();
+    await settle();
+  };
+
+  it("goes back on Next Up in one tap, stays there while the reel moves, and plays again", async () => {
+    await playQueue();
+    await expect.poll(queued).toEqual(ids(3, 5));
+    await openNextUp();
+    await button(session.page, "Add this album to Next Up").click();
+    await expect.poll(queued).toEqual(ids(3, 5, 2));
+    await strip().getByText("Waiting in Next Up").waitFor();
+    await closeSheet();
+    await goOn();
+    await arrive(3);
+    await expect.poll(queued).toEqual(ids(5, 2));
+    // Back up to the album and down again, both along the trail.
+    await press("ArrowUp");
+    await arrive(2);
+    expect(await queued()).toEqual(ids(5, 2));
+    await goOn();
+    await arrive(3);
+    expect(await queued()).toEqual(ids(5, 2));
+    await goOn();
+    await arrive(5);
+    await goOn();
+    await arrive(2);
+    await expect.poll(queued).toEqual([]);
+  });
+
+  it("is stamped anew where it was opened after it was queued", async () => {
+    await session.open(`/a/${album(2).id}`);
+    await reel(session.page).locator(".bo-rail").waitFor();
+    await openNextUp();
+    for (const width of [360, 390]) {
+      await session.page.setViewportSize({ width, height: VIEWPORT.height });
+      await settle();
+      expect(await sheetOverflow(session.page)).toBe(0);
+      expect(await overflow(session.page)).toBe(0);
+      await session.screenshot(`ux-next-up-keep-${width}.png`);
+    }
+    await button(session.page, "Keep this album for later").click();
+    await strip().getByText("Waiting in Next Up").waitFor();
+    await session.screenshot("ux-next-up-current-390.png");
+    const rows = ((await session.stored<Queue>("bo:queue")) as Queue).albums;
+    expect(rows.map((row) => row.id)).toEqual(ids(3, 5, 2));
+    expect(rows.at(-1)?.at).toBeGreaterThan(QUEUED_AT);
+  });
 });
 
 describe("playing Next Up", () => {

@@ -1,7 +1,8 @@
 /** Every state change as a typed op, applied purely to stored values with an exact inverse. */
 
 import { SNAPSHOT_LIMIT } from "../config/tunables";
-import { mirrorDialog } from "./collection-sync";
+import type { Reactions } from "../erome/reactions";
+import { keepOnDevice, mirrorDialog, mirrorReactions } from "./collection-sync";
 import { applyEromeCacheOp } from "./erome-cache";
 import type { EromeCacheOp } from "./erome-cache";
 import { applyLibraryOp } from "./library";
@@ -48,6 +49,8 @@ export type Op =
   | { type: "setLibrary"; library: Library }
   | { type: "snapshot"; reason: string }
   | { type: "setDev"; dev: DevState }
+  /** What Erome shows of an album. No inverse: taking a like back is a request to Erome. */
+  | { type: "mirrorReactions"; albumId: string; reactions: Reactions }
   | { type: "batch"; ops: Op[] }
   | LibraryOp
   | EromeCacheOp
@@ -78,7 +81,9 @@ export function settingsOf(state: StorageState): Settings {
 }
 
 export function libraryOf(state: StorageState): Library {
-  return { ...EMPTY_LIBRARY, ...read(state, KEYS.library) };
+  const stored: Partial<Library> | undefined = read(state, KEYS.library);
+  const library = { ...EMPTY_LIBRARY, ...stored };
+  return stored && !stored.liked ? keepOnDevice(library) : library;
 }
 
 export function eromeOf(state: StorageState): EromeCache {
@@ -121,6 +126,7 @@ export function keysFor(op: Op): string[] {
     case "renameCollection":
     case "deleteCollection":
     case "restoreCollection":
+    case "scopeCollection":
     case "libraryAdd":
     case "libraryRemove":
     case "libraryRestore":
@@ -128,6 +134,7 @@ export function keysFor(op: Op): string[] {
     case "libraryRemember":
     case "albumGone":
     case "collectionWant":
+    case "mirrorReactions":
       return [KEYS.library];
     case "cacheSaveDialog":
       return [KEYS.erome, KEYS.library];
@@ -291,6 +298,7 @@ export function applyOp(state: StorageState, op: Op, now: number): OpResult {
     case "renameCollection":
     case "deleteCollection":
     case "restoreCollection":
+    case "scopeCollection":
     case "libraryAdd":
     case "libraryRemove":
     case "libraryRestore":
@@ -304,6 +312,10 @@ export function applyOp(state: StorageState, op: Op, now: number): OpResult {
       const library = mirrorDialog(libraryOf(state), op.albumId, op.dialog, now);
       const mirrored = library ? { [KEYS.library]: library } : {};
       return { writes: { ...(cache ? { [KEYS.erome]: cache } : {}), ...mirrored }, inverse: null };
+    }
+    case "mirrorReactions": {
+      const library = mirrorReactions(libraryOf(state), op.albumId, op.reactions);
+      return library ? { writes: { [KEYS.library]: library }, inverse: null } : NO_CHANGE;
     }
     case "forgetSavedAlbum": {
       const cache = applyEromeCacheOp(eromeOf(state), op, now);

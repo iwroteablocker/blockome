@@ -12,6 +12,8 @@
 
 **Rule** — a user's instruction to block or highlight albums: by creator, by word (title only, or title and username), by creator plus title word, by tag, or by single album. Block rules win over highlights. A tag rule matches only albums whose tags are known.
 
+**Bypass** — the rules switched off for one search or profile page, until it is left. Nothing stored changes.
+
 **Mark** — what the user has done with an album: seen (scrolled past) or opened. Marks only move up, seen to opened.
 
 **Shell** — the extension's own UI drawn over Erome pages in a Shadow DOM: grids, sheets, the reel.
@@ -20,7 +22,7 @@
 
 **Reel** — the fullscreen vertical player that plays an album's clips, then the next album: of the list it was opened from, and once the reel drains it, from Next Up.
 
-**Activity** — what an album's page says besides its clips: the creator, tags, reposters and commenters.
+**Activity** — what an album's page says besides its clips: the creator, tags, reposters and comments.
 
 **Trail** — the albums one reel has shown, in order. Scrolling up walks back along it, and going on again retraces it.
 
@@ -34,11 +36,15 @@
 
 **Re-queue** — putting something from the Next Up history back. It plays even if it was opened before.
 
-**Bridge** — the client for Erome's own Save, Like and Repost requests.
+**Bridge** — the client for Erome's own Save, Like, Repost and Follow requests.
+
+**Follow** — Erome's own, which the creator may see. It brings a star with it; a star alone is the user's and stays on this device.
 
 **Collection** — a named group of saved albums, in one list whether Erome has it or not. The copy on the device is what the user sees; one that mirrors an Erome collection is kept in step with it.
 
 **Waiting** — a save or removal that holds on this device and that Erome has yet to confirm.
+
+**Only on this phone** — a collection Erome is not told about until the user sends it.
 
 **Preserved** — a saved album Erome has removed: its title, creator and tags are kept, and it cannot play.
 

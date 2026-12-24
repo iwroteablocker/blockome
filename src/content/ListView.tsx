@@ -3,15 +3,17 @@
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { settingsOf } from "../domain/ops";
+import type { Follow } from "../erome/follow";
 import type { ListRoute } from "../erome/routes";
 import { Button, EmptyState } from "../ui/primitives";
 import { AlbumGrid, LoadingGrid } from "./AlbumGrid";
-import { isBlocked } from "./album-view";
+import { isBlocked, isRuledOut } from "./album-view";
 import type { AlbumView } from "./album-view";
 import { MoreLoader } from "./MoreLoader";
 import { ProfileBar, ProfileHeader } from "./ProfileHeader";
 import type { Shell } from "./shell";
 import { BrowseHeader, useCondensed } from "./TopBar";
+import type { Bypass } from "./TopBar";
 import type { AlbumList } from "./use-album-list";
 import { useHeldPlace } from "./use-held-place";
 import { useSeenMarks } from "./use-seen-marks";
@@ -33,17 +35,19 @@ export function ListView(props: {
   list: AlbumList;
   views: readonly AlbumView[];
   loadMore: () => void;
+  learnFollow: (follow: Follow) => void;
   /** Survives a visit to Raw, which unmounts this view. */
   scrollTop: RefObject<number>;
+  bypass: Bypass;
 }) {
-  const { shell, route, list, views, scrollTop } = props;
+  const { shell, route, list, views, scrollTop, bypass } = props;
   const settings = settingsOf(shell.state);
   const page = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const [onlyUnopened, setOnlyUnopened] = useState(false);
   const { isCondensed, onScroll } = useCondensed();
 
-  const hiddenCount = views.filter(isBlocked).length;
+  const hiddenCount = views.filter(isRuledOut).length;
   const visible = views.filter(
     (view) =>
       !(settings.hiddenMode === "hide" && isBlocked(view)) && !(onlyUnopened && view.isOpened),
@@ -69,11 +73,20 @@ export function ListView(props: {
     <div class="bo-page" ref={page} onScroll={trackScroll}>
       {route.kind === "profile" ? (
         <>
-          <ProfileBar shell={shell} name={route.name} hiddenCount={hiddenCount} />
+          <ProfileBar
+            shell={shell}
+            name={route.name}
+            hiddenCount={hiddenCount}
+            isBypassed={bypass.isOn}
+          />
           <ProfileHeader
             shell={shell}
+            hiddenCount={hiddenCount}
+            bypass={bypass}
             route={route}
             avatar={list.status === "ready" ? list.profileAvatar : null}
+            follow={list.status === "ready" ? list.follow : null}
+            onFollow={props.learnFollow}
             views={views}
           />
         </>
@@ -85,6 +98,7 @@ export function ListView(props: {
           isCondensed={isCondensed}
           onlyUnopened={onlyUnopened}
           onOnlyUnopened={setOnlyUnopened}
+          bypass={bypass}
         />
       )}
       {list.status === "loading" && <LoadingGrid />}

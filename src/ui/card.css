@@ -133,8 +133,49 @@
   color: var(--bo-on-accent);
   box-shadow: none;
 }
+/* A card the user has dealt with steps back: seen clearly, opened further. Its buttons stay. */
+.bo-card.is-seen .bo-card-media img {
+  filter: brightness(0.5) saturate(0.45);
+}
 .bo-card.is-opened .bo-card-media img {
-  opacity: 0.42;
+  filter: brightness(0.28) grayscale(0.6);
+}
+.bo-card:is(.is-seen, .is-opened) :is(.bo-card-detail, .bo-card-creator > :is(b, small)) {
+  opacity: 0.55;
+}
+/* Under the detail pill, where it meets neither the corner button nor the words below. */
+.bo-card-opened {
+  position: absolute;
+  top: 34px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 9px 0 7px;
+  border-radius: 999px;
+  background: var(--bo-text);
+  color: var(--bo-canvas);
+  font: var(--bo-type-micro);
+  pointer-events: none;
+}
+/* Same column, one place further down on an opened card. The dimming of a card leaves it alone. */
+.bo-card-keeps {
+  position: absolute;
+  top: 34px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--bo-on-card);
+  color: var(--bo-accent);
+  pointer-events: none;
+}
+.bo-card.is-opened .bo-card-keeps {
+  top: 60px;
 }
 .bo-card.is-blocked .bo-card-media img {
   opacity: 0.16;
@@ -144,9 +185,14 @@
   background: var(--bo-danger);
   color: #2a0908;
 }
-.bo-card.is-highlight .bo-card-media {
-  outline: var(--bo-highlight-width) solid var(--bo-highlight);
-  outline-offset: calc(-1 * var(--bo-highlight-width));
+/* Laid over the picture: a dimmed one paints above an outline of its frame. */
+.bo-card.is-highlight .bo-card-media::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  box-shadow: inset 0 0 0 var(--bo-highlight-width) var(--bo-highlight);
+  pointer-events: none;
 }
 .bo-card.is-highlight em {
   background: var(--bo-highlight);

@@ -2,12 +2,10 @@
 
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CaptureSheet } from "../dev/CaptureSheet";
 import { settingsOf } from "../domain/ops";
 import { ALL_SHARD_KEYS, KEYS } from "../domain/schema";
 import { onAgeNoticeCleared } from "../erome/age-notice";
 import type { PageFailure } from "../erome/page-source";
-import type { Reactions } from "../erome/reactions";
 import { eromeUrl, parseEromeRoute } from "../erome/routes";
 import type { EromeRoute } from "../erome/routes";
 import { useStorage } from "../platform/use-storage";
@@ -58,7 +56,6 @@ export function ShellFrame(props: {
   const [isRaw, setRaw] = useState(rawChoice.isMade);
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [queuedAlbum, setQueuedAlbum] = useState<string | null>(null);
-  const [reactions, setReactions] = useState<Record<string, Reactions>>({});
   const { notice, notify, run, takeBack } = useNotice();
   const closeSheet = useCallback(() => setSheet(null), []);
   const { albumId, place, showAlbum, leaveAlbum, showPlace, leavePlace } = useShellHistory({
@@ -77,26 +74,29 @@ export function ShellFrame(props: {
 
   /**
    * After a reload, Back and Forward can name a page this document does not hold: an album's
-   * document knows no list, and Raw knows only the page the browser loaded.
+   * document knows no list, and Raw knows only the page the browser loaded. Loading it is always
+   * a reload, which alone keeps the history entry's state, and with it the way out of the reel.
    */
   const isElsewhere = isRaw
     ? albumId !== documentAlbum
     : documentAlbum !== null && albumId === null;
   useEffect(() => {
-    if (isElsewhere) location.replace(location.href);
+    if (isElsewhere) location.reload();
   }, [isElsewhere]);
 
   /** Raw means Erome's own page of what is on screen: over a list, that of the open album. */
   const switchRaw = (isOn: boolean) => {
     rawChoice.make(isOn);
-    if (isOn && albumId !== documentAlbum) return location.replace(location.href);
+    if (isOn && albumId !== documentAlbum) return location.reload();
+    if (!isOn && !failure && albumId !== null) enterFullscreen();
     setRaw(isOn);
     setSheet(null);
     if (!isOn && failure) props.onRetry();
   };
 
   const play = (id: string, isQueued: boolean) => {
-    if (albumId === null) enterFullscreen();
+    // A tap on a list or in a sheet can ask; the reel moving on by itself has no tap to ask with.
+    if (albumId === null || sheet !== null) enterFullscreen();
     setSheet(null);
     setQueuedAlbum(isQueued ? id : null);
     showAlbum(id);
@@ -118,8 +118,6 @@ export function ShellFrame(props: {
     albumId,
     isFromQueue: albumId !== null && queuedAlbum === albumId,
     place,
-    reactions,
-    learnReactions: (id, learned) => setReactions((known) => ({ ...known, [id]: learned })),
     run: (action) => void run(action),
     notify,
     openAlbum: (id) => play(id, false),
@@ -157,14 +155,7 @@ export function ShellFrame(props: {
           <SharedSheets shell={shell} />
         </>
       ) : (
-        <RawControls
-          failure={isRaw ? null : failure}
-          onReturn={() => switchRaw(false)}
-          onCapture={() => setSheet({ type: "capture", page: null })}
-        />
-      )}
-      {__DEV__ && sheet?.type === "capture" && (
-        <CaptureSheet page={sheet.page ?? document} onClose={closeSheet} />
+        <RawControls failure={isRaw ? null : failure} onReturn={() => switchRaw(false)} />
       )}
       {notice && (
         <Snackbar

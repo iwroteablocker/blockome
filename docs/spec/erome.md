@@ -1,6 +1,6 @@
 # Erome facts
 
-Structure only, recorded logged out on 2026-12-21 and 2026-12-22 from public pages and Erome's own scripts. No titles, usernames or media were stored. Re-check with `npm run canary` before each release: it runs the shipped parsers against four live pages and prints counts only. `mock/server.mjs` reproduces these signatures with neutral content.
+Structure only: recorded logged out on 2026-12-21 and 2026-12-22 from public pages, and logged in on 2026-12-23 with the dev capture. Which request a control sends, and what its script does with the answer, comes from Erome's own `main.js`, `auth.js` and the album page's inline script. No titles, usernames or media were stored. Re-check with `npm run canary` before each release: it runs the shipped parsers against four live pages and prints counts only. `mock/server.mjs` reproduces these signatures with neutral content.
 
 ## Stack
 
@@ -16,7 +16,17 @@ Structure only, recorded logged out on 2026-12-21 and 2026-12-22 from public pag
 | `/<user>`                  | Profile. Tabs: all, `?t=posts`, `?t=reposts`.                                                                       |
 | `/a/<id>`                  | Album. A removed album answers 410.                                                                                 |
 
-Import reads `/a/<id>` as an album and any other single path segment as a profile, except the site pages listed in `src/erome/links.ts`: the routes above plus `/collections` and `/c`, and account and info pages such as `/login` and `/upload` that are assumed rather than recorded. Import dedupes profiles by lower-cased name; album ids keep their case.
+| `/user/feed`, `/user/liked`, `/user/saved` | The visitor's own lists, logged in only: the usual card grid. The feed marks a repost with `div.album-user` holding `svg-fas-fa-retweet`, beside the uploader's `span.album-user`. |
+| `/user/collections` | The visitor's collections, linked as a tab of `/user/saved`. **Its rows are not recorded.** `/c/<id>` is one collection, `/c/<id>/edit` its editor. |
+| `/user/edit`, `/user/upload`, `/user/notifications`, `/chat/messages`, `/s/<page>`, `/o/<code>`, `/version/<name>` | Account, messages, info pages, advertising redirects, orientation switch. |
+
+**`/collections` is not a site page**: it is the profile of a user with that name, and reads as one.
+
+Import reads `/a/<id>` as an album and any other single path segment as a profile, except the site pages listed in `src/erome/links.ts`: the first segments above, plus `/login`, `/faq` and the like, which are assumed rather than recorded. Import dedupes profiles by lower-cased name; album ids keep their case.
+
+## Who is logged in
+
+The navigation bar of every page has `a#nav-right[href="/<own name>"]` around `svg.svg-fas-fa-circle-user` for a logged-in visitor, and `a#nav-sign-in` for a guest.
 
 ## Markup
 
@@ -29,29 +39,51 @@ Import reads `/a/<id>` as an album and any other single path segment as a profil
 - Album page: `h1.album-title-page`, `div.user-profile` (two links to the uploader, one around `img.avatar` and one with the name), one `div.media-group` per item inside an element whose id is the item's own, `a.album-tag` links to `/search?q=<tag>`. Tags are set by the uploader; viewers cannot add them. Erome's own next-album scroll uses `infiniteScroll({path: '/a/' + next_page})`.
 - Clip: `div.video > video.player`, one `source[src][res]`, `preload="none"`. The still is in `poster` on some players and in `data-poster` on others. `vjs-portrait` or `vjs-16-9` announces the shape; the file decides.
 - Photo: `div.img img.img-front[src][width][height]`; `img.img-back` is the same picture blurred.
-- Comments: `div.comments > div.list-comment`, rendered by the server, missing on some albums. Erome's script names the parts of one comment `#comment_<number>`, `.comment-content` and `.comment-text`. **How a comment links its author is assumed** (a profile link outside `.comment-text`): none of the ten albums sampled had a comment.
-- Reposters: not on the page while logged out, only their number in `#repost_count`. **`div.reposts` with profile links is assumed** for logged-in pages. Version 0.8.0 found the same class inside a `.modal`, on the Save dialog's rows, so the parser skips dialogs.
+- Comments: `div.comments > div.list-comment`, rendered by the server, missing on some albums. Erome's script names the parts of one comment `#comment_<number>`, `.comment-content` and `.comment-text`; the client shows the words of `.comment-text`, **assuming `<br>` is the only line break**. The author is the profile link beside it: `div#comment_<number>.comment > div.comment-content > a[href="/<name>"]` then `span.comment-text`. There is no picture and no time.
+- Reposters: not on the page while logged out, only their number in `#repost_count`. **Not on the logged-in pages captured either**: they are in the Repost dialog, as `div.reposts > div.user-list-name` with two profile links each. The album parser still looks for `div.reposts` outside dialogs, so Activity names no reposters on the live site until it reads that dialog.
 
-## Save endpoints
+## Two names for everything
 
-From the handlers shipped on the public album page:
+An album has its id (`/a/<id>`, eight letters and digits) and an internal number (seven or eight digits); a creator has a name and a number. Each endpoint takes one of the two and ignores the other:
 
-- Button `.save-collection#save-collection-<album>` loads `GET /collections/modal/save/<album>` into `#dialogModal`. Rows are `input.checkbox-collection[data-collection][data-album]`.
-- A change posts `POST /c/<collection>/add-album` with body `album_id`. **It is a toggle**: the request carries no desired state and Erome ignores the response. Never retry it blind; re-read the dialog.
-- Unsave: `GET /collections/modal/unsave/<album>`, then `POST /collections/unsave/<id>` returning `{ status, album, msg }`. New collection: `GET /collections/modal/create/<album>`.
-- Logged out, the same buttons target `#needAccount`. `GET /collections/modal/save/<album>` then answers 401 JSON when it carries `X-Requested-With: XMLHttpRequest`, as Erome's own requests do, and otherwise 302 to the home page.
-- The client assumes, until captured: a dialog without rows is genuine only if it mentions `/collections/modal/create`; a collection's name is the text of its checkbox's label; the create dialog holds one form with a text input for the name.
+| Takes the album's id                                                                           | Takes a number                                                                              |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Every dialog; Like, Unlike and Repost; `.new-collection[data-album]`, `.album-repost[data-id]` | `add-album`, `unsave`, the create form (album number); Follow and Unfollow (creator number) |
 
-Still to capture once while logged in, at phone check B or C (all GET-shaped). Until then the Save sheet runs on the assumptions above and below; where one is wrong, saves stay on the phone as `Saved locally · offline` and nothing is lost: an album page that has comments and reposters, one Save-dialog row (where the ids, checked state and name sit, and whether an album is named there by its id or by the card's internal number), the create dialog's form, which id `.unsave-album-action[data-id]` carries, the logged-in Save button saved and unsaved, the collections index and one collection page URL and grid, the page-chrome marker for "logged in", and the status of a toggle sent with a stale token (expected 419).
+The album's number is told by `input.checkbox-collection[data-album]`, by `.unsave-album-action[data-id]`, by the hidden `album_id` of the create and comment forms, and by a card's `album-<number>`.
+
+Every change is a `POST` with `X-CSRF-TOKEN`; a stale token is expected to give 419.
+
+## Save
+
+- `button#save-collection-<id>.save-collection` on an album page loads `GET /collections/modal/save/<id>`. **Opening that dialog most likely saves the album by itself**: Erome's script marks the button as saved before anything else is pressed, and the dialog comes with an Unsave button. So opening block-ome's Save sheet, which reads the dialog, is likely to put the album in `/user/saved`. Not confirmed by a request.
+- The dialog: `button#save-collection-<id>.unsave-collection`, `button.new-collection[data-album=<id>]`, then `div.reposts` with one `div.form-group > div.checkbox > label` per collection. The label's text is the name; in it `input.checkbox-collection[data-collection=<10 letters and digits>][data-album=<number>]`, `checked` where the album is in it.
+- A change posts `POST /c/<collection>/add-album` with body `album_id=<number>`, answered `{ status: "added" | "removed" }`. **It is a toggle**: the request carries no desired state. Never retry it blind; re-read the dialog.
+- New collection: `GET /collections/modal/create/<id>` has `form#newCollectionFromAlbum[method=POST]` **without an action**: hidden `_token` and `album_id=<number>`, and `input#collectionName[name=name]`. Erome's script sends the form's fields to `POST /collections/create-from-album` and shows `msg`.
+- Unsave: `GET /collections/modal/unsave/<id>` has `button.unsave-album-action[data-id=<number>]`, then `POST /collections/unsave/<number>` returns `{ status, album: <id>, msg }`.
+- Logged out, Save, Like and Follow lose their classes and target `#needAccount`. `GET /collections/modal/save/<id>` then answers 401 JSON when it carries `X-Requested-With: XMLHttpRequest`, as Erome's own requests do, and otherwise 302 to the home page.
 
 ## Like and Repost
 
-**Assumed, not recorded**: neither control nor request was visible while logged out. `src/erome/reactions.ts` holds every guess in one table, to be corrected there from a logged-in capture:
+|        | Off                                                       | On                                                           | Request                                             | Answer                                                         |
+| ------ | --------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------- | -------------------------------------------------------------- |
+| Like   | `button.album-like[data-id=<id>]`, `svg-far-fa-heart`     | `button.album-unlike[data-id=<id>]`, `svg-fas-fa-heart.pink` | `POST /album/like/<id>`, `POST /album/unlike/<id>`  | `{ status, content: <new count> }`                             |
+| Repost | `button.album-repost[data-id=<id>]`, `svg-fas-fa-retweet` | The same button, its icon with `.pink`                       | `POST /album/repost`, body `id=<id>`, for both ways | `{ status: "success", html: <the button's new content>, msg }` |
 
-- The album page carries `.album-like` and `.album-repost`, with `.active` on one the visitor used. Logged out they target `#needAccount`, as Save does.
-- `POST /a/<id>/like` and `POST /a/<id>/repost`, with `X-CSRF-TOKEN`, flip the state. The client reads the page before and after, and sends nothing to a page without these controls, so on a live page that differs the tile says that block-ome cannot read the button.
+- **Repost is a toggle.** Its state before a change is in `GET /album/repost/<id>`: `button.repost[data-id=<id>]` is `.btn-pink` where a tap would repost and `.btn-grey` where it would take the repost back. After a change it is in the answer's `html`: the icon has `.pink` or not. The client reads the first, sends only if needed, and believes the second.
+- A guest is given the Repost button and its dialog, pink, all the same. Only the navigation bar tells that nobody is logged in.
+- **Assumed:** a page loaded after a repost shows the icon with `.pink`. The capture has it from the answer alone; the server prints the class list with room for it.
 
-To capture: both controls on an album page, used and unused, and the two requests they send.
+## Follow
+
+On a profile the button is in `div#user`, on an album page in `div.user-profile`. Nothing on the visitor's own profile.
+
+| State         | Button                                                                                          | Request                        | Answer                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------- |
+| Not following | `button.btn-pink.user-follow.user-follow-<number>[data-id=<number>]`, `svg-fas-fa-plus`         | `POST /user/follow/<number>`   | `{ status, content: <svg-fas-fa-check.pink and a word> }` |
+| Following     | `button.btn-grey.user-unfollow.user-follow-<number>[data-id=<number>]`, `svg-fas-fa-check.pink` | `POST /user/unfollow/<number>` | `{ status, content: <svg-fas-fa-plus and a word> }`       |
+
+Still to capture: the rows of `/user/collections` and the grid of `/c/<id>`, a list of followed creators if there is one, and an album page loaded after it was reposted.
 
 ## Media
 

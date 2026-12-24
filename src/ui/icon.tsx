@@ -53,6 +53,9 @@ const paths = {
   repeat: "M20 12a8 8 0 1 1-2.700-6M20.500 2.500v4.500h-4.500",
   fill: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
   fit: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
+  fullscreen: "M15 4h5v5M20 4l-6 6M9 20H4v-5M4 20l6-6",
+  photo:
+    "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M10 9a1.500 1.500 0 1 1-3 0a1.500 1.500 0 0 1 3 0M21 15l-5-5L6 20",
 } as const;
 
 export type IconName = keyof typeof paths;

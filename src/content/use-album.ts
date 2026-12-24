@@ -12,11 +12,10 @@ import { recordAlbumVisit } from "./album-visit";
 import { documentParsed } from "./document-parsed";
 import type { ShellFailure } from "./ShellFrame";
 
-/** `page` is the fetched document, kept for the capture button of dev builds only. */
 export type AlbumLoad =
   | { status: "loading" }
   | { status: "failed"; reason: PageFailure }
-  | { status: "ready"; album: AlbumPage; page: Document | null };
+  | { status: "ready"; album: AlbumPage };
 
 /** The album whose page this document is. Reading it asks Erome for nothing. */
 export function useDocumentAlbum(albumId: string) {
@@ -29,7 +28,7 @@ export function useDocumentAlbum(albumId: string) {
     const result = parseAlbumPage(document, albumId, location.href);
     if (!result.ok) return setFailure(result.reason);
     setFailure(null);
-    setLoad({ status: "ready", album: result.album, page: null });
+    setLoad({ status: "ready", album: result.album });
   }, [albumId]);
 
   useEffect(() => void read(), [read]);
@@ -67,8 +66,7 @@ export function useFetchedAlbum(albumId: string | null) {
         if (result.reason === "gone") reportGone(albumId);
         return settle({ status: "failed", reason: result.reason });
       }
-      const page = __DEV__ ? result.page : null;
-      const ready: AlbumLoad = { status: "ready", album: result.album, page };
+      const ready: AlbumLoad = { status: "ready", album: result.album };
       known.current.set(albumId, ready);
       settle(ready);
       recordAlbumVisit(result.album).catch((error: unknown) => {

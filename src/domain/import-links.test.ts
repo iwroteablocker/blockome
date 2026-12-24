@@ -74,7 +74,7 @@ describe("parseLinks edge cases", () => {
       [
         "https://www.erome.com/Explore",
         "https://www.erome.com/search?q=orbit",
-        "https://www.erome.com/collections",
+        "https://www.erome.com/user",
         "https://www.erome.com/c/c101/add-album",
         "https://fakeerome.com/a/mk000001",
         "https://cdn.erome.com/a/mk000001",

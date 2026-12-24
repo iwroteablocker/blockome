@@ -82,6 +82,18 @@
   border-radius: 50%;
   flex: none;
 }
+/* A comment's words sit under its author's name, past the picture. */
+.bo-comment-text,
+.bo-comment-unsigned {
+  padding: 0 var(--bo-space-4) var(--bo-space-3) calc(var(--bo-space-4) + 40px + var(--bo-space-3));
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.bo-comment-unsigned {
+  padding-block: var(--bo-space-2) var(--bo-space-1);
+  font: var(--bo-type-meta);
+  color: var(--bo-text-3);
+}
 .bo-sync {
   display: flex;
   align-items: center;

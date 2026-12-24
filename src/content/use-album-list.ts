@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { EROME_TIMEOUT_MS } from "../config/tunables";
 import { isAgeNoticeShown } from "../erome/age-notice";
+import type { Follow } from "../erome/follow";
 import { fetchListPage, parseListPage } from "../erome/list-page";
 import type { AlbumCard, ListPage } from "../erome/list-page";
 import type { PageFailure } from "../erome/page-source";
@@ -19,6 +20,7 @@ export type AlbumList =
       cards: AlbumCard[];
       nextUrl: string | null;
       profileAvatar: string | null;
+      follow: Follow;
       more: "idle" | "loading" | PageFailure;
     };
 
@@ -71,5 +73,8 @@ export function useAlbumList(route: ListRoute) {
     );
   };
 
-  return { list, loadMore, readPage };
+  /** Kept with the list, since the page still shows the button as it was loaded. */
+  const learnFollow = (follow: Follow) => setList(whenReady((current) => ({ ...current, follow })));
+
+  return { list, loadMore, readPage, learnFollow };
 }

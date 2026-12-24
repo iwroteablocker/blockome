@@ -5,11 +5,27 @@ import type { EromeResult, FailureKind, RequestDeps } from "./request";
 
 const SAVE_ROW = "input.checkbox-collection";
 const UNSAVE_BUTTON = ".unsave-album-action[data-id]";
-const CREATE_DIALOG_PATH = "/collections/modal/create";
-const NAME_INPUT = 'input[name]:not([type]), input[name][type="text"]';
+/** On every Save dialog, with or without collections. It names the album by its id. */
+const NEW_COLLECTION = ".new-collection[data-album]";
+const CREATE_FORM = "form#newCollectionFromAlbum";
+/** The form names no address: Erome's script knows where it goes. */
+const CREATE_PATH = "/collections/create-from-album";
+const CREATE_ALBUM_FIELD = "album_id";
+const CREATE_NAME_FIELD = "name";
 
-/** One album's Save dialog: every Erome collection, and the ids of those holding the album. */
-export type SaveDialog = { collections: { id: string; name: string }[]; savedIn: string[] };
+/**
+ * One album's Save dialog: every Erome collection, and the ids of those holding the album.
+ * `albumNumber` is Erome's internal number for the album, which only the rows of the dialog tell;
+ * without a collection there is no row, and nothing to use it for.
+ */
+export type SaveDialog = {
+  collections: { id: string; name: string }[];
+  savedIn: string[];
+  albumNumber?: string;
+};
+
+/** An album by the id in its address and by the number `add-album` knows it by. */
+export type AlbumRef = { id: string; number: string };
 
 /**
  * How a change ended, and the Save dialog re-read after it. `dialog` is the truth whatever
@@ -22,19 +38,18 @@ export type CollectionsClient = {
   /** Flips membership once; Erome's endpoint cannot be told which state is wanted. */
   toggleAlbumInCollection(
     collectionId: string,
-    albumId: string,
+    album: AlbumRef,
     csrfToken: string,
   ): Promise<ChangeResult>;
-  /** The id `unsaveAlbum` takes for this album. */
+  /** The album's number, which `unsaveAlbum` takes. */
   fetchUnsaveModal(albumId: string): Promise<EromeResult<string>>;
-  unsaveAlbum(id: string, csrfToken: string): Promise<{ kind: "ok" | FailureKind }>;
-  /** Fills in and submits the dialog Erome serves for creating a collection from an album. */
+  unsaveAlbum(albumNumber: string, csrfToken: string): Promise<{ kind: "ok" | FailureKind }>;
+  /** Fills in the dialog Erome serves for creating a collection from an album, and submits it. */
   createCollection(albumId: string, name: string, csrfToken: string): Promise<ChangeResult>;
   /** True only when Erome says it has removed the album. */
   isAlbumGone(albumId: string): Promise<boolean>;
 };
 
-type CreateForm = { action: string; fields: URLSearchParams; nameField: string };
 /** Parsed value, or `null` for markup the parser does not know. */
 type Parser<T> = (page: Document) => T | null;
 
@@ -44,39 +59,33 @@ function rowName(row: HTMLInputElement): string {
 }
 
 /**
- * One unreadable row rejects the whole dialog: a partial read would be cached as the truth.
- * A dialog without rows counts only if it offers to create the first collection.
+ * One unreadable row, or one about another album, rejects the whole dialog: a partial read would
+ * be cached as the truth.
  */
 function parseSaveDialog(page: Document, albumId: string): SaveDialog | null {
+  if (page.querySelector(NEW_COLLECTION)?.getAttribute("data-album") !== albumId) return null;
   const dialog: SaveDialog = { collections: [], savedIn: [] };
   for (const row of page.querySelectorAll<HTMLInputElement>(SAVE_ROW)) {
-    const { collection: id, album } = row.dataset;
-    if (!id || album !== albumId) return null;
+    const { collection: id, album: number } = row.dataset;
+    if (!id || !number || number !== (dialog.albumNumber ?? number)) return null;
+    dialog.albumNumber = number;
     dialog.collections.push({ id, name: rowName(row) || id });
     if (row.checked) dialog.savedIn.push(id);
   }
-  const isDialog =
-    dialog.collections.length > 0 || page.body.innerHTML.includes(CREATE_DIALOG_PATH);
-  return isDialog ? dialog : null;
+  return dialog;
 }
 
-function parseCreateForm(page: Document, baseOrigin: string): CreateForm | null {
-  const form = page.querySelector("form");
-  const action = form?.getAttribute("action");
-  const nameField = form?.querySelector(NAME_INPUT)?.getAttribute("name");
-  if (!form || !action || !nameField || !URL.canParse(action, baseOrigin)) return null;
-  const target = new URL(action, baseOrigin);
-  // The CSRF token goes along with this request, so it must stay on Erome.
-  if (target.origin !== baseOrigin) return null;
+/** The form's hidden fields: the album's number, and a token of Erome's own. */
+function parseCreateForm(page: Document): URLSearchParams | null {
   const fields = new URLSearchParams();
-  for (const input of form.querySelectorAll('input[type="hidden"][name]')) {
+  const inputs = page.querySelectorAll(`${CREATE_FORM} input[type="hidden"][name]`);
+  for (const input of inputs) {
     fields.set(input.getAttribute("name") ?? "", input.getAttribute("value") ?? "");
   }
-  return { action: `${target.pathname}${target.search}`, fields, nameField };
+  return fields.get(CREATE_ALBUM_FIELD) ? fields : null;
 }
 
 export function createCollectionsClient(deps: RequestDeps): CollectionsClient {
-  const { baseOrigin } = deps;
   const { get, post } = createRequester(deps);
 
   async function read<T>(path: string, parse: Parser<T>): Promise<EromeResult<T>> {
@@ -110,13 +119,13 @@ export function createCollectionsClient(deps: RequestDeps): CollectionsClient {
   return {
     fetchSaveModal,
 
-    toggleAlbumInCollection: (collectionId, albumId, csrfToken) =>
+    toggleAlbumInCollection: (collectionId, album, csrfToken) =>
       change(
-        albumId,
+        album.id,
         post(
           `/c/${encodeURIComponent(collectionId)}/add-album`,
           csrfToken,
-          new URLSearchParams({ album_id: albumId }),
+          new URLSearchParams({ album_id: album.number }),
         ),
       ),
 
@@ -126,19 +135,18 @@ export function createCollectionsClient(deps: RequestDeps): CollectionsClient {
         (page) => page.querySelector(UNSAVE_BUTTON)?.getAttribute("data-id") || null,
       ),
 
-    async unsaveAlbum(id, csrfToken) {
-      const { kind } = await post(`/collections/unsave/${encodeURIComponent(id)}`, csrfToken);
+    async unsaveAlbum(albumNumber, csrfToken) {
+      const path = `/collections/unsave/${encodeURIComponent(albumNumber)}`;
+      const { kind } = await post(path, csrfToken);
       return { kind };
     },
 
     async createCollection(albumId, name, csrfToken) {
-      const form = await read(`${CREATE_DIALOG_PATH}/${encodeURIComponent(albumId)}`, (page) =>
-        parseCreateForm(page, baseOrigin),
-      );
+      const path = `/collections/modal/create/${encodeURIComponent(albumId)}`;
+      const form = await read(path, parseCreateForm);
       if (form.kind !== "ok") return { kind: form.kind, dialog: null };
-      const { action, fields, nameField } = form.value;
-      fields.set(nameField, name);
-      return change(albumId, post(action, csrfToken, fields));
+      form.value.set(CREATE_NAME_FIELD, name);
+      return change(albumId, post(CREATE_PATH, csrfToken, form.value));
     },
 
     async isAlbumGone(albumId) {

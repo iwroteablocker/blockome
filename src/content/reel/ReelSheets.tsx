@@ -5,6 +5,7 @@ import type { AlbumPage } from "../../erome/album-page";
 import type { AlbumView } from "../album-view";
 import { AlbumSheet } from "../AlbumSheet";
 import { SaveSheet } from "../library/SaveSheet";
+import { NextUpSheet } from "../next-up/NextUpSheet";
 import { RulesSheet } from "../rules/RulesSheet";
 import type { Shell } from "../shell";
 import { ActivitySheet } from "./ActivitySheet";
@@ -25,11 +26,13 @@ export function ReelSheets(props: {
     case "album":
       return <AlbumSheet shell={shell} view={view} albums={albums} />;
     case "save":
-      return <SaveSheet shell={shell} view={view} reactions={album.reactions ?? null} />;
+      return <SaveSheet shell={shell} view={view} />;
     case "rules":
       return <RulesSheet shell={shell} albums={albums} />;
     case "activity":
       return <ActivitySheet shell={shell} album={album} view={view} tags={tags} />;
+    case "queue":
+      return <NextUpSheet shell={shell} startTab={shell.sheet.tab} current={view} />;
   }
   return null;
 }

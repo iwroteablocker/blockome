@@ -18,8 +18,8 @@ Both gates must be green before a pull request. There is no CI; the reviewer run
 
 1. Censored mode stays on for agents. Dev builds default to it; never switch it off for a screenshot or recording.
 2. Never print, store, commit or screenshot real Erome titles, usernames, thumbnails or media. Fixtures and tests use the mock's synthetic names (`Album 014`, `creator-03`).
-3. Erome selectors and URLs live only in `src/erome/`. ESLint enforces the URL half.
-4. `storage.local` is written only by `src/background/store.ts`, through typed ops. Everything else reads. ESLint enforces it.
+3. Erome selectors and URLs live only in `src/erome/`, apart from the dev capture's probe list in `src/dev/sweep.ts`. ESLint enforces the URL half.
+4. `storage.local` is written only by `src/background/store.ts`, through typed ops. Everything else reads, apart from the dev capture's own `bo:capture:*` keys (`src/dev/buffer.ts`, in no release). ESLint enforces it.
 5. No new manifest permission without the maintainer's approval. The release manifest asks for `storage` and `https://www.erome.com/*`, never `tabs`.
 6. Signing, uploading and releasing happen only on the maintainer's explicit decision (`docs/release.md`).
 

@@ -71,6 +71,17 @@ function manifest(target, version) {
   };
 }
 
+/** The shell's styles ship inside content.js as strings, where their comments would ship too. */
+const cssAsText = {
+  name: "css-as-text",
+  setup(bundler) {
+    bundler.onLoad({ filter: /\.css$/ }, async ({ path }) => {
+      const styles = await readFile(path, "utf8");
+      return { contents: styles.replace(/\/\*[\s\S]*?\*\//g, ""), loader: "text" };
+    });
+  },
+};
+
 /** Builds one target into outDir, replacing whatever was there. */
 export async function build(target, outDir) {
   const isDev = target === "dev";
@@ -105,7 +116,7 @@ export async function build(target, outDir) {
   await esbuild({
     ...shared,
     entryPoints: { content: "src/content/main.tsx" },
-    loader: { ".css": "text" },
+    plugins: [cssAsText],
   });
   await esbuild({
     ...shared,

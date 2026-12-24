@@ -3,7 +3,7 @@
   position: absolute;
   inset: 8px 8px auto;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 6px;
   pointer-events: none;
@@ -13,6 +13,10 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+/* Fullscreen stands under Leave: a 320 px row has no room for it. */
+.bo-reel-top > div:first-child {
+  flex-direction: column;
 }
 .bo-reel-top button {
   pointer-events: auto;
@@ -39,6 +43,13 @@
 .bo .bo-reel-pill[aria-pressed="true"] {
   color: var(--bo-accent);
 }
+/* Where the row or the sideways column is short of room: the 74 px bar, a 320 px phone. */
+@container bo-shell (orientation: landscape) or (max-width: 380px) {
+  .bo-reel-top .bo-reel-pill > span {
+    gap: 3px;
+    padding: 0 6px;
+  }
+}
 .bo .bo-sound-pill {
   position: absolute;
   top: 58px;
@@ -61,7 +72,8 @@
   pointer-events: none;
   transition: opacity var(--bo-base);
 }
-.bo-reel-chrome > * {
+/* Only what can be pressed takes a tap; everywhere else it reaches the picture underneath. */
+.bo-reel-chrome :is(button, .bo-scrubber) {
   pointer-events: auto;
 }
 .bo-caption {
@@ -73,10 +85,10 @@
   text-shadow: var(--bo-media-shadow);
 }
 .bo .bo-caption-creator {
-  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 9px;
+  width: fit-content;
   min-height: var(--bo-tap);
   max-width: 100%;
   font: var(--bo-type-label);
@@ -93,7 +105,7 @@
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-/* One line that scrolls sideways, however many tags there are. Its taps reach past the text. */
+/* One line that scrolls sideways, however many tags there are. A tag's target exceeds its text. */
 .bo-caption-tags {
   display: flex;
   gap: 12px;
@@ -103,7 +115,6 @@
   overflow: auto hidden;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  pointer-events: auto;
 }
 .bo .bo-caption-tags button {
   flex: none;
@@ -323,6 +334,7 @@
   }
   .bo-reel-top {
     inset: 8px auto auto 0;
+    align-items: center;
     width: var(--bo-reel-side);
   }
   .bo-rail {

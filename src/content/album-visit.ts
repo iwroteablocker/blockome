@@ -19,16 +19,17 @@ function whenVisible(): Promise<void> {
 }
 
 /**
- * Records the tags, and the details of an album the Library keeps, at once, but the opened mark
- * only when the user looks at the page.
+ * Records the tags, what the user liked or reposted, and the details of an album the Library
+ * keeps, at once, but the opened mark only when the user looks at the page.
  */
 export async function recordAlbumVisit(album: AlbumPage): Promise<void> {
-  const { id: albumId, tags } = album;
+  const { id: albumId, tags, reactions } = album;
   const meta = albumMeta(cardOf(album, null), tags);
   await sendOp({
     type: "batch",
     ops: [
       { type: "cacheAlbumTags", albumId, tags },
+      ...(reactions ? [{ type: "mirrorReactions", albumId, reactions } as const] : []),
       { type: "libraryRemember", albumId, meta },
     ],
   });

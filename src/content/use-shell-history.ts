@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { isEromePage } from "../erome/links";
 import { eromeUrl, parseEromeRoute } from "../erome/routes";
 import type { Place } from "./shell";
+import { shownList } from "./tab-choice";
 
 /**
  * What one history entry of this document stands for. `depth` counts from the page as loaded;
@@ -34,10 +35,21 @@ function albumUrl(id: string): string {
   return eromeUrl({ kind: "album", id }, location.href);
 }
 
-/** On an album's own page nothing lies below it but the page the user came from, if any. */
-function canGoBack(steps: number, entry: Entry): boolean {
-  if (entry.depth >= steps) return true;
-  return history.length > steps && isEromePage(document.referrer);
+/** What the browser knows about the pages under this one. */
+type Below = { length: number; referrer: string; list: string | null; explore: string };
+
+/**
+ * Where leaving the reel leads: `back` that many entries where the history holds what lies under
+ * the album, otherwise on to an address. On an album's own page only the browser's referrer says
+ * that something lies below; without one, the list this tab showed last stands in for it.
+ */
+export function wayOut(
+  entry: { depth: number; isSheet: boolean },
+  { length, referrer, list, explore }: Below,
+): { back: number } | { to: string } {
+  const steps = entry.isSheet ? 2 : 1;
+  if (entry.depth >= steps || (length > steps && isEromePage(referrer))) return { back: steps };
+  return { to: list !== null && isEromePage(list) ? list : explore };
 }
 
 /**
@@ -109,9 +121,14 @@ export function useShellHistory(sheet: { isOpen: boolean; close: () => void }) {
   const leaveAlbum = () => {
     if (isLeaving.current) return;
     isLeaving.current = true;
-    const steps = entry.current.isSheet ? 2 : 1;
-    if (canGoBack(steps, entry.current)) history.go(-steps);
-    else location.assign(eromeUrl({ kind: "explore", sort: "hot" }, location.href));
+    const way = wayOut(entry.current, {
+      length: history.length,
+      referrer: document.referrer,
+      list: shownList.get(),
+      explore: eromeUrl({ kind: "explore", sort: "hot" }, location.href),
+    });
+    if ("back" in way) history.go(-way.back);
+    else location.assign(way.to);
   };
 
   const showPlace = (next: Place) => {

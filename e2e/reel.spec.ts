@@ -63,6 +63,9 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  // Playwright cannot size a page that is still fullscreen, as a test before may have left it.
+  const isFullscreen = await session.page.evaluate(() => document.fullscreenElement !== null);
+  if (isFullscreen) await session.page.goto("about:blank");
   await session.page.setViewportSize(VIEWPORT);
 });
 
@@ -348,6 +351,7 @@ describe("clip shapes", () => {
   it("shows the photos of an album without clips, with no playback controls", async () => {
     await openAlbum("/a/mk000004");
     expect(await counter(session.page)).toBe("1/5");
+    expect(await button(session.page, "Photos").count()).toBe(0);
     expect(await session.page.locator(".bo-slide .bo-clip").count()).toBe(2);
     expect(await session.page.getByRole("slider").count()).toBe(0);
     await press("ArrowDown");
@@ -363,6 +367,138 @@ describe("clip shapes", () => {
       .evaluate((icon) => getComputedStyle(icon).backdropFilter);
     expect(blur).toBe("none");
     await session.seed({ "bo:settings": {} });
+  });
+});
+
+describe("photos among the clips", () => {
+  const photos = () => button(session.page, "Photos");
+  const isOn = () => photos().getAttribute("aria-pressed");
+  /** Tags the video on screen, to tell it from one mounted anew. */
+  const tag = () =>
+    session.page.locator(".bo-slide video").evaluateAll((videos) => {
+      const playing = videos.find((video) => !(video as HTMLVideoElement).paused);
+      playing?.setAttribute("data-kept", "");
+    });
+  const kept = () => session.page.locator(".bo-slide video[data-kept]");
+  const keptAt = () => kept().evaluate((video) => (video as HTMLVideoElement).currentTime);
+
+  beforeAll(async () => {
+    // Clips repeat, so that none runs out while a check is made.
+    await session.seed({ "bo:settings": { reelAutoplay: false } });
+  });
+
+  afterAll(async () => {
+    await session.seed({ "bo:settings": {} });
+  });
+
+  it("come and go with one tap while the clip on screen plays on", async () => {
+    await openAlbum(THREE_CLIPS);
+    await expect.poll(() => playing(session.page)).toEqual([PORTRAIT]);
+    expect(await isOn()).toBe("false");
+    expect(await counter(session.page)).toBe("1/3");
+    await tag();
+    await expect.poll(keptAt).toBeGreaterThan(1);
+    await photos().click();
+    await onScreen().toBe("1/6");
+    expect(await isOn()).toBe("true");
+    expect(await keptAt()).toBeGreaterThan(1);
+    expect(await playing(session.page)).toEqual([PORTRAIT]);
+    expect((await session.stored<Settings>("bo:settings"))?.videosOnly).toBeUndefined();
+    await photos().click();
+    await onScreen().toBe("1/3");
+    expect(await kept().count()).toBe(1);
+  });
+
+  it("leave the viewer on the nearest clip when the photo on screen goes", async () => {
+    await openAlbum(THREE_CLIPS);
+    await photos().click();
+    await onScreen().toBe("1/6");
+    for (let at = 2; at <= 5; at += 1) {
+      await press("ArrowDown");
+      await onScreen().toBe(`${at}/6`);
+      await settle();
+    }
+    await photos().click();
+    await onScreen().toBe("3/3");
+    await expect.poll(() => playing(session.page)).toEqual([SHORT]);
+    await photos().click();
+    await onScreen().toBe("3/6");
+    expect(await playing(session.page)).toEqual([SHORT]);
+    await press("ArrowDown");
+    await onScreen().toBe("4/6");
+  });
+
+  it("stay as chosen from album to album, until the reel is left", async () => {
+    await openExplore();
+    await openCard(0);
+    await onScreen().toBe("1/2");
+    await photos().click();
+    await onScreen().toBe("1/4");
+    for (let at = 2; at <= 4; at += 1) {
+      await press("ArrowDown");
+      await onScreen().toBe(`${at}/4`);
+      await settle();
+    }
+    await press("ArrowDown");
+    await expect.poll(path).toBe(`/a/${shown[1]?.id}`);
+    await onScreen().toBe("1/6");
+    await settle();
+    await photos().click();
+    await onScreen().toBe("1/3");
+    // Back up to the album left on a photo that no longer shows: its last clip.
+    await press("ArrowUp");
+    await expect.poll(path).toBe(`/a/${shown[0]?.id}`);
+    await onScreen().toBe("2/2");
+    await button(session.page, "Leave the reel").click();
+    await reel(session.page).waitFor({ state: "detached" });
+    await openCard(0);
+    await onScreen().toBe("1/2");
+    expect(await isOn()).toBe("false");
+    await button(session.page, "Leave the reel").click();
+    await reel(session.page).waitFor({ state: "detached" });
+  });
+
+  it.each([320, 360, 390, 844])("fit the top row at %d px", async (width) => {
+    const isSideways = width > 700;
+    await openAlbum(THREE_CLIPS);
+    await pause();
+    await session.page.setViewportSize(isSideways ? SIDEWAYS : { width, height: VIEWPORT.height });
+    await settle();
+    for (const state of ["off", "on"]) {
+      if (state === "on") await photos().click();
+      await onScreen().toBe(state === "on" ? "1/6" : "1/3");
+      const targets = await session.page.locator(".bo-reel-top button").evaluateAll((buttons) =>
+        buttons.map((element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect();
+          // What is drawn may be wider than the target that holds it.
+          const drawn = (element.firstElementChild as Element).getBoundingClientRect();
+          return {
+            name: element.getAttribute("aria-label"),
+            left: Math.min(left, drawn.left),
+            right: Math.max(right, drawn.right),
+            top,
+            bottom,
+          };
+        }),
+      );
+      // Leave, Fullscreen, Autoplay, Photos, Fit and Raw.
+      expect(targets).toHaveLength(6);
+      // The dev build's capture button floats over every page, and must leave the row its taps.
+      const capture = await session.page.locator(".bo-capture-open").boundingBox();
+      if (!capture) throw new Error("no capture button");
+      const { x, y, width: wide, height } = capture;
+      const floating = { left: x, right: x + wide, top: y, bottom: y + height };
+      for (const target of targets) expect(doTouch(target, floating)).toBe(false);
+      for (const [at, target] of targets.entries()) {
+        expect(target.left).toBeGreaterThanOrEqual(0);
+        expect(target.right).toBeLessThanOrEqual(isSideways ? 74 : width);
+        // Upright it is one row, with Fullscreen under Leave.
+        if (!isSideways && target.name !== "Fullscreen") expect(target.top).toBe(targets[0]?.top);
+        for (const other of targets.slice(at + 1)) expect(doTouch(target, other)).toBe(false);
+      }
+      expect(await overflow(session.page)).toBe(0);
+      await session.screenshot(`ux-reel-photos-${state}-${width}.png`);
+    }
   });
 });
 

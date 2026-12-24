@@ -1,14 +1,16 @@
 /** Next Up: albums to watch, profiles to browse, and the history of what left either list. */
 
 import { useMemo, useState } from "preact/hooks";
+import { markIn } from "../../domain/marks";
 import { queueOf, settingsOf } from "../../domain/ops";
-import { profileKey, shuffle } from "../../domain/queue";
+import { isOpenedSinceQueued, profileKey, shuffle } from "../../domain/queue";
 import { isSkippingOpened } from "../../domain/schema";
 import { Icon } from "../../ui/icon";
 import { Button, Chip, EmptyState, Segmented } from "../../ui/primitives";
 import { Sheet } from "../../ui/sheet";
-import { patchNextUp, removeQueued } from "../actions";
+import { keepForLater, patchNextUp, removeQueued, toggleQueuedAlbum } from "../actions";
 import { cardDetail } from "../album-view";
+import type { AlbumView } from "../album-view";
 import { sheetSize } from "../shell";
 import type { QueueTab, Shell } from "../shell";
 import { agoText } from "./ago";
@@ -123,6 +125,51 @@ function QueueModes({ shell }: { shell: Shell }) {
   );
 }
 
+/** The album in the reel, one tap from being queued to watch again later. */
+function CurrentAlbum({ shell, view }: { shell: Shell; view: AlbumView }) {
+  const { state, labels, run } = shell;
+  const { id, title, cover } = view.card;
+  const row = queueOf(state).albums.find((queued) => queued.id === id);
+  const isSkipped =
+    row !== undefined &&
+    isSkippingOpened(settingsOf(state)) &&
+    isOpenedSinceQueued(row, markIn(state, id));
+  const status = isSkipped
+    ? "Would be skipped as opened"
+    : row
+      ? "Waiting in Next Up"
+      : "Good, but not for now?";
+  return (
+    <section class="bo-queue-current" aria-label="This album">
+      <span class="bo-thumb is-small">
+        <img src={labels.image(id, cover)} alt="" />
+      </span>
+      <span class="bo-row-text">
+        <b>{labels.title(id, title)}</b>
+        <small>{status}</small>
+      </span>
+      {isSkipped ? (
+        <Chip
+          icon="history"
+          label="Keep this album for later"
+          onPress={() => run(keepForLater(view))}
+        >
+          Keep
+        </Chip>
+      ) : (
+        <Chip
+          icon={row ? "check" : "queueAdd"}
+          isOn={row !== undefined}
+          label={row ? "Remove this album from Next Up" : "Add this album to Next Up"}
+          onPress={() => run(toggleQueuedAlbum({ ...view, isQueued: row !== undefined }))}
+        >
+          {row ? "Queued" : "Add"}
+        </Chip>
+      )}
+    </section>
+  );
+}
+
 function Footer(props: { shell: Shell; tab: QueueTab; onTab: (tab: QueueTab) => void }) {
   const { shell, tab } = props;
   if (tab === "history") {
@@ -158,7 +205,13 @@ function Footer(props: { shell: Shell; tab: QueueTab; onTab: (tab: QueueTab) => 
   );
 }
 
-export function NextUpSheet({ shell, startTab }: { shell: Shell; startTab: QueueTab | undefined }) {
+export function NextUpSheet(props: {
+  shell: Shell;
+  startTab: QueueTab | undefined;
+  /** The album in the reel, where the sheet is open over one. */
+  current?: AlbumView;
+}) {
+  const { shell, startTab, current } = props;
   const { albums, profiles } = queueOf(shell.state);
   const [tab, setTab] = useState<QueueTab>(
     startTab ?? (albums.length === 0 && profiles.length > 0 ? "profiles" : "albums"),
@@ -178,6 +231,7 @@ export function NextUpSheet({ shell, startTab }: { shell: Shell; startTab: Queue
       }
       toolbar={
         <>
+          {current && <CurrentAlbum shell={shell} view={current} />}
           <Segmented
             label="Next Up list"
             value={tab}

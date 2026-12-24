@@ -183,6 +183,13 @@
   color: var(--bo-accent);
   box-shadow: none;
 }
+.bo .bo-chip.is-solid[aria-pressed="true"] > span,
+.bo .bo-filter-pill.is-off > span {
+  background: var(--bo-accent);
+  color: var(--bo-on-accent);
+  box-shadow: none;
+  font-weight: 700;
+}
 .bo-rule-chip > span {
   height: 36px;
   color: var(--bo-text);

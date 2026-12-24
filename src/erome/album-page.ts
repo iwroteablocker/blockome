@@ -11,7 +11,7 @@ const TITLE = "h1.album-title-page";
 const TAG = "a.album-tag";
 const UPLOADER = "div.user-profile";
 const MEDIA = "div.media-group";
-/** One element per comment. What it says may link to profiles too, so its text is left out. */
+/** One element per comment. What it says may link to profiles too, which are not its author. */
 const COMMENT = ".list-comment [id^='comment_']";
 const COMMENT_TEXT = ".comment-text";
 /** Erome names reposters only to a logged-in visitor. Its Save dialog uses the class as well. */
@@ -20,6 +20,8 @@ const DIALOG = ".modal";
 
 /** A creator Erome links to; `avatar` is the picture beside the link, if there is one. */
 export type Person = { name: string; avatar: string | null };
+/** `text` keeps the comment's line breaks; `author` is `null` where it links no profile. */
+export type Comment = { id: string; author: Person | null; text: string };
 export type MediaShape = "portrait" | "landscape";
 /** `shape` is what the page announces, `null` when it says nothing; the file itself decides. */
 export type AlbumMedia = {
@@ -38,8 +40,9 @@ export type AlbumPage = {
   /** In page order. */
   media: AlbumMedia[];
   reposters: Person[];
-  commenters: Person[];
-  /** Missing where the page does not say, as for a logged-out visitor. */
+  /** In page order. */
+  comments: Comment[];
+  /** Missing where the page does not say, as to a logged-out visitor. */
   reactions?: Reactions;
 };
 
@@ -66,6 +69,26 @@ function peopleIn(areas: Iterable<Element>, pageUrl: string): Person[] {
     }
   }
   return [...people.values()];
+}
+
+/** The words as the browser lays them out: `<br>` breaks a line, other white space is a space. */
+function lineText(node: Node): string {
+  if (node.nodeType === node.TEXT_NODE) return (node.nodeValue ?? "").replace(/\s+/g, " ");
+  if (node.nodeName === "BR") return "\n";
+  return Array.from(node.childNodes, lineText).join("");
+}
+
+function parseComment(comment: Element, pageUrl: string): Comment {
+  const body = comment.querySelector(COMMENT_TEXT);
+  const text = body ? lineText(body) : "";
+  return {
+    id: comment.id,
+    author: peopleIn([comment], pageUrl)[0] ?? null,
+    text: text
+      .replace(/ *\n */g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim(),
+  };
 }
 
 function clipShape(player: Element): MediaShape | null {
@@ -110,20 +133,20 @@ export function parseAlbumPage(page: Document, id: string, pageUrl: string): Alb
       .map((group) => parseMedia(group, pageUrl))
       .filter((item) => item !== null),
     reposters: peopleIn(reposts, pageUrl),
-    commenters: peopleIn(page.querySelectorAll(COMMENT), pageUrl),
+    comments: Array.from(page.querySelectorAll(COMMENT), (comment) =>
+      parseComment(comment, pageUrl),
+    ),
     ...(reactions ? { reactions } : {}),
   };
   return { ok: true, album };
 }
 
-/** Fetches and reads an album's page; `page` is its document. */
+/** Fetches and reads an album's page. */
 export async function fetchAlbumPage(
   id: string,
   url: string,
   deps: PageDeps,
-): Promise<{ ok: true; album: AlbumPage; page: Document } | { ok: false; reason: PageFailure }> {
+): Promise<AlbumResult> {
   const fetched = await fetchPage(url, deps);
-  if (!fetched.ok) return fetched;
-  const result = parseAlbumPage(fetched.page, id, url);
-  return result.ok ? { ...result, page: fetched.page } : result;
+  return fetched.ok ? parseAlbumPage(fetched.page, id, url) : fetched;
 }

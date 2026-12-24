@@ -72,7 +72,7 @@ const clips = album.media.filter((item) => item.kind === "clip");
 console.log(
   `album: ${album.tags.length} tags, ${clips.length} clips, ${clips.filter((clip) => clip.poster).length} with a still, ` +
     `${clips.filter((clip) => clip.shape).length} with a shape, ${album.media.length - clips.length} photos, ` +
-    `creator ${album.creator ? "yes" : "no"}, ${album.reposters.length} reposters, ${album.commenters.length} commenters`,
+    `creator ${album.creator ? "yes" : "no"}, ${album.reposters.length} reposters, ${album.comments.length} comments`,
 );
 const { videos, images } = hot[0];
 if (!album.creator || clips.length !== videos || album.media.length !== videos + images)

@@ -11,7 +11,17 @@ let session: ShellSession;
 
 const firstPage = albumRange(1, 36);
 const withClips = firstPage.filter((entry) => entry.videos > 0);
-const [firstShown, secondShown] = withClips as [(typeof withClips)[0], (typeof withClips)[0]];
+type Entry = (typeof withClips)[0];
+const [firstShown, secondShown] = withClips as [Entry, Entry];
+
+/** History shards holding these marks, made before any page of this run opened. */
+const marked = (entries: readonly (readonly [Entry, 1 | 2])[]) => {
+  const shards: Record<string, HistoryShard> = Object.fromEntries(
+    firstPage.map(({ id }) => [shardKey(id), {}]),
+  );
+  for (const [{ id }, state] of entries) (shards[shardKey(id)] as HistoryShard)[id] = [state, 1];
+  return shards;
+};
 
 const boxes = (count: number) =>
   cards(session.page).evaluateAll(
@@ -99,6 +109,135 @@ describe("the flat look", () => {
     await session.seed({ "bo:settings": { glass: "flat" } });
     await expect.poll(blur).toBe("none");
     await session.seed({ "bo:settings": {} });
+  });
+});
+
+describe("what the user has dealt with", () => {
+  const [fresh, seen, opened, alsoFresh, blocked, highlighted] = withClips as [
+    Entry,
+    Entry,
+    Entry,
+    Entry,
+    Entry,
+    Entry,
+  ];
+  /** Dimming rather than hiding leaves every album of the page in the grid, in order. */
+  const card = (entry: Entry) =>
+    cards(session.page).nth(firstPage.findIndex(({ id }) => id === entry.id));
+  const look = (entry: Entry) =>
+    card(entry).evaluate((element) => {
+      const style = (selector: string) =>
+        getComputedStyle(element.querySelector(selector) as Element);
+      return {
+        picture: `${style(".bo-card-media img").filter} ${style(".bo-card-media img").opacity}`,
+        title: style(".bo-card-creator b").opacity,
+        badge: element.querySelector(".bo-card-opened")?.textContent ?? null,
+      };
+    });
+  /** Pairs of the card's parts that lie over each other. */
+  const collisions = (entry: Entry) =>
+    card(entry).evaluate((element) => {
+      const parts = [".bo-card-detail", ".bo-card-opened", ".bo-card-more > span", "b", "small"];
+      const boxes = [...parts, ".bo-queue-button > span"].flatMap((selector) => {
+        const part = element.querySelector(selector);
+        return part ? [{ selector, box: part.getBoundingClientRect() }] : [];
+      });
+      return boxes.flatMap(({ selector, box }, at) =>
+        boxes
+          .slice(at + 1)
+          .filter(
+            (other) =>
+              box.left < other.box.right &&
+              other.box.left < box.right &&
+              box.top < other.box.bottom &&
+              other.box.top < box.bottom,
+          )
+          .map((other) => `${selector} ${other.selector}`),
+      );
+    });
+
+  beforeAll(async () => {
+    await session.seed({
+      "bo:settings": { hiddenMode: "dim" },
+      "bo:rules": {
+        rules: [
+          {
+            id: `block:album:${blocked.id}`,
+            kind: "block",
+            on: "album",
+            albumId: blocked.id,
+            title: "",
+            createdAt: 0,
+          },
+          {
+            id: `highlight:user:${highlighted.user}`,
+            kind: "highlight",
+            on: "user",
+            user: highlighted.user,
+            createdAt: 0,
+          },
+        ],
+      },
+      ...marked([
+        [seen, 1],
+        [opened, 2],
+        [blocked, 1],
+        [highlighted, 1],
+      ]),
+    });
+    await session.open("/explore");
+    await cards(session.page).first().waitFor();
+  });
+
+  afterAll(async () => {
+    await session.seed({ "bo:settings": {}, "bo:rules": { rules: [] }, ...marked([]) });
+    await session.page.setViewportSize(VIEWPORT);
+    await session.open("/explore");
+    await cards(session.page).first().waitFor();
+  });
+
+  it("sets seen and opened cards apart from fresh ones, and blocked ones stay blocked", async () => {
+    const clear = { picture: "none 1", title: "1", badge: null };
+    expect(await look(fresh)).toEqual(clear);
+    expect(await look(alsoFresh)).toEqual(clear);
+    expect(await look(seen)).toEqual({
+      picture: "brightness(0.5) saturate(0.45) 1",
+      title: "0.55",
+      badge: null,
+    });
+    expect(await look(opened)).toEqual({
+      picture: "brightness(0.28) grayscale(0.6) 1",
+      title: "0.55",
+      badge: "Opened",
+    });
+    expect((await look(blocked)).picture).toBe("grayscale(1) 0.16");
+    await expect
+      .poll(() => card(highlighted).getAttribute("class"))
+      .toContain("is-highlight is-seen");
+    const frame = await card(highlighted)
+      .locator(".bo-card-media")
+      .evaluate((media) => {
+        const { boxShadow, zIndex } = getComputedStyle(media, "::before");
+        return { boxShadow, zIndex };
+      });
+    expect(frame).toEqual({ boxShadow: "rgb(245, 158, 11) 0px 0px 0px 3px inset", zIndex: "1" });
+    expect(
+      await card(highlighted)
+        .locator("em")
+        .evaluate((em) => em.checkVisibility()),
+    ).toBe(true);
+  });
+
+  it.each([320, 390, 1440])("keeps the badge clear of everything at %d px", async (width) => {
+    await session.page.setViewportSize({ width, height: width > 700 ? 900 : VIEWPORT.height });
+    await expect
+      .poll(async () => (await boxes(1))[0]?.width)
+      .toBeCloseTo(width > 700 ? (width - 10) / 6 : (width - 2) / 2, 0);
+    for (const entry of [fresh, seen, opened, blocked, highlighted]) {
+      expect(await collisions(entry)).toEqual([]);
+    }
+    expect(await overflow(session.page)).toBe(0);
+    await session.screenshot(`ux-feed-marks-${width}.png`);
   });
 });
 

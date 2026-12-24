@@ -57,6 +57,17 @@ export function censoredLabel(kind: CensorKind, seed: string): string {
   return `${kind}-${String(hash % 100).padStart(2, "0")}`;
 }
 
+const FILLER = ["lorem", "ipsum", "dolor", "sit", "amet", "consectetur", "adipiscing", "elit"];
+
+/** Filler with as many words on each line as the comment had, so that it wraps much alike. */
+export function censoredComment(text: string): string {
+  let at = 0;
+  return text
+    .split("\n")
+    .map((line) => line.replace(/\S+/g, () => FILLER[at++ % FILLER.length] as string))
+    .join("\n");
+}
+
 /** The rule with synthetic labels in place of the user's text; its id stays. */
 export function censoredRule(rule: Rule): Rule {
   switch (rule.on) {

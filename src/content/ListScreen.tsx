@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AlbumFacts } from "../domain/classify";
 import { queueOf } from "../domain/ops";
 import { hydrateMeta } from "../domain/queue";
+import type { Follow } from "../erome/follow";
 import type { ListRoute } from "../erome/routes";
 import { sendOp } from "../platform/messages";
 import { AlbumSheet } from "./AlbumSheet";
@@ -18,6 +19,7 @@ import { ListView } from "./ListView";
 import { RulesSheet } from "./rules/RulesSheet";
 import type { Shell } from "./shell";
 import type { HostMode } from "./shell-host";
+import type { Bypass } from "./TopBar";
 import { ShellFrame } from "./ShellFrame";
 import { ShellReel } from "./ShellReel";
 import { useAlbumList } from "./use-album-list";
@@ -25,15 +27,18 @@ import type { AlbumList } from "./use-album-list";
 
 type Views = { shell: Shell; views: readonly AlbumView[]; albums: readonly AlbumFacts[] };
 
-function ListSheets({ shell, views, albums }: Views) {
+/** `bypass` is left out where the views are not the page's own, as in the Library. */
+function ListSheets({ shell, views, albums, bypass }: Views & { bypass: Bypass | undefined }) {
   const { sheet } = shell;
   if (sheet?.type === "album" || sheet?.type === "save") {
     const view = views.find(({ card }) => card.id === sheet.albumId);
     if (!view) return null;
-    if (sheet.type === "save") return <SaveSheet shell={shell} view={view} reactions={null} />;
+    if (sheet.type === "save") return <SaveSheet shell={shell} view={view} />;
     return <AlbumSheet shell={shell} view={view} albums={albums} />;
   }
-  return sheet?.type === "rules" ? <RulesSheet shell={shell} albums={albums} /> : null;
+  if (sheet?.type !== "rules") return null;
+  const page = bypass && { views, bypass };
+  return <RulesSheet shell={shell} albums={albums} page={page} />;
 }
 
 /** Albums imported from links get their title and picture once a list happens to show them. */
@@ -57,15 +62,21 @@ function ListContent(props: {
   route: ListRoute;
   list: AlbumList;
   loadMore: () => void;
+  learnFollow: (follow: Follow) => void;
   shownAt: number;
   scrollTop: RefObject<number>;
+  bypass: Bypass;
 }) {
-  const { shell, list, shownAt } = props;
+  const { shell, list, shownAt, bypass } = props;
   const { state, albumId } = shell;
   const cards = list.status === "ready" ? list.cards : null;
-  const views = useMemo(
+  const ruled = useMemo(
     () => (cards ? buildAlbumViews(cards, state, shownAt) : []),
     [state, cards, shownAt],
+  );
+  const views = useMemo(
+    () => (bypass.isOn ? ruled.map((view) => ({ ...view, isBypassed: true })) : ruled),
+    [ruled, bypass.isOn],
   );
   const albums = useMemo(() => views.map((view) => view.facts), [views]);
   useQueueDetails(shell, views);
@@ -79,7 +90,9 @@ function ListContent(props: {
         list={list}
         views={views}
         loadMore={props.loadMore}
+        learnFollow={props.learnFollow}
         scrollTop={props.scrollTop}
+        bypass={bypass}
       />
       {shell.place && (
         <div class="bo-layer" hidden={kept !== null}>
@@ -91,16 +104,22 @@ function ListContent(props: {
           <KeptListScreen shell={shell} kept={kept} />
         </div>
       )}
-      {albumId === null ? <ListSheets {...shared} /> : <ShellReel {...shared} albumId={albumId} />}
+      {albumId === null ? (
+        <ListSheets {...shared} bypass={kept ? undefined : bypass} />
+      ) : (
+        <ShellReel {...shared} albumId={albumId} />
+      )}
     </>
   );
 }
 
 export function ListScreen(props: { route: ListRoute; setHostMode: (mode: HostMode) => void }) {
   const { route, setHostMode } = props;
-  const { list, loadMore, readPage } = useAlbumList(route);
+  const { list, loadMore, readPage, learnFollow } = useAlbumList(route);
   const [shownAt] = useState(Date.now);
   const scrollTop = useRef(0);
+  // Of this page alone: every other list is its own document, and starts with the rules on.
+  const [isBypassed, setBypassed] = useState(false);
   return (
     <ShellFrame
       documentAlbum={null}
@@ -114,8 +133,10 @@ export function ListScreen(props: { route: ListRoute; setHostMode: (mode: HostMo
           route={route}
           list={list}
           loadMore={() => void loadMore()}
+          learnFollow={learnFollow}
           shownAt={shownAt}
           scrollTop={scrollTop}
+          bypass={{ isOn: isBypassed, set: setBypassed }}
         />
       )}
     </ShellFrame>

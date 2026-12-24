@@ -1,16 +1,18 @@
-/** Saves on this device first, then on Erome through its own dialog, and keeps the two in step. */
+/** Changes the user's Erome account and keeps this device in step. Saves land here first. */
 
-import { allUnsynced, findCollection } from "../domain/collection-sync";
+import { allUnsynced, findCollection, isDeviceOnly } from "../domain/collection-sync";
 import { saveOnDeviceOp } from "../domain/library";
-import { libraryOf } from "../domain/ops";
+import { eromeOf, libraryOf } from "../domain/ops";
 import type { Op } from "../domain/ops";
 import { normalizeText } from "../domain/rules";
 import { KEYS } from "../domain/schema";
 import type { AlbumMeta, Library, LocalCollection } from "../domain/schema";
 import type { ChangeResult, CollectionsClient, SaveDialog } from "../erome/collections";
+import type { FollowClient, FollowResult } from "../erome/follow";
 import type { ReactionsClient, ReactResult } from "../erome/reactions";
 import type { EromeResult } from "../erome/request";
 import type {
+  FollowRequest,
   ReactRequest,
   SaveCreateRequest,
   SaveOutcome,
@@ -33,6 +35,7 @@ export type Saver = {
   create(client: CollectionsClient, request: Request<SaveCreateRequest>): Promise<SaveOutcome>;
   sendNext(client: CollectionsClient, request: Request<SaveSendRequest>): Promise<SendResult>;
   react(client: ReactionsClient, request: Request<ReactRequest>): Promise<ReactResult>;
+  follow(client: FollowClient, request: Request<FollowRequest>): Promise<FollowResult>;
 };
 
 /** One album's wanted place in one collection. */
@@ -40,8 +43,9 @@ type Change = { albumId: string; collectionId: string; saved: boolean; csrfToken
 /** `isReversed`: the user took the change back before it was sent, so nothing was. */
 type Reached = ChangeResult & { isConfirmed: boolean; isReversed?: true };
 
-const isTiedToErome = (collection: LocalCollection | undefined) =>
-  collection === undefined || collection.eromeId !== undefined;
+/** Whether Erome has no part in this change. A save makes a collection there that lacks one. */
+const isLocalChange = (collection: LocalCollection | undefined, saved: boolean) =>
+  isDeviceOnly(collection) || (!saved && collection !== undefined && !collection.eromeId);
 
 export function createSaver(store: Store, newId: () => string): Saver {
   let tail: Promise<unknown> = Promise.resolve();
@@ -69,6 +73,7 @@ export function createSaver(store: Store, newId: () => string): Saver {
    * The endpoint flips whatever it finds, so the dialog is read first and nothing is sent when
    * Erome already holds the wanted state: a second tap or a repeat after a lost answer is safe.
    * Reading can also find the Erome twin of a collection made here; without one, saving makes it.
+   * A collection this account does not have cannot take the change, which goes on waiting.
    *
    * `isRecorded`: the library held the wish when it was made, so a library that says otherwise
    * now has a newer one. The older change is then not sent: it would flip Erome the wrong way,
@@ -92,17 +97,21 @@ export function createSaver(store: Store, newId: () => string): Saver {
 
     const before = await read(client, albumId);
     if (before.kind !== "ok") return { kind: before.kind, dialog: null, isConfirmed: false };
+    const { collections, albumNumber = "" } = before.value;
+    const eromeId = await eromeIdNow();
+    if (eromeId !== undefined && !collections.some(({ id }) => id === eromeId)) {
+      return { kind: "missing", dialog: before.value, isConfirmed: false };
+    }
     if (await holds(before.value)) {
       return { kind: "ok", dialog: before.value, isConfirmed: true };
     }
     if (isRecorded && (await isReversed(change))) {
       return { kind: "ok", dialog: before.value, isConfirmed: false, isReversed: true };
     }
-    const eromeId = await eromeIdNow();
     const name = findCollection(await readLibrary(), collectionId)?.name ?? collectionId;
     const after = await (eromeId === undefined
       ? client.createCollection(albumId, name, csrfToken)
-      : client.toggleAlbumInCollection(eromeId, albumId, csrfToken));
+      : client.toggleAlbumInCollection(eromeId, { id: albumId, number: albumNumber }, csrfToken));
     await mirrorAnswer(change, after.dialog, isRecorded);
     return { ...after, isConfirmed: await holds(after.dialog) };
   }
@@ -180,7 +189,7 @@ export function createSaver(store: Store, newId: () => string): Saver {
     const { meta, ...change } = request;
     const done = await want(change, meta);
     const collection = findCollection(await readLibrary(), change.collectionId);
-    if (!change.saved && !isTiedToErome(collection)) {
+    if (isLocalChange(collection, change.saved)) {
       const inverse = done ?? null;
       return {
         kind: "ok",
@@ -201,20 +210,43 @@ export function createSaver(store: Store, newId: () => string): Saver {
       (entry) => normalizeText(entry.name) === normalizeText(name),
     );
     const change = { albumId, collectionId: known?.id ?? newId(), saved: true, csrfToken };
-    const made = known
-      ? null
-      : await store.dispatch({ type: "createCollection", id: change.collectionId, name });
+    if (known) return toggle(client, meta ? { ...change, meta } : change);
+    const made = await store.dispatch({
+      type: "createCollection",
+      id: change.collectionId,
+      name,
+    });
     const saved = await want(change, meta);
     const ops = [saved, made].filter((op) => op != null);
     return inTurn(() => save(client, change, meta, { type: "batch", ops }));
   }
 
-  async function sendNext(client: CollectionsClient, { csrfToken }: Request<SaveSendRequest>) {
-    const [next] = allUnsynced(await readLibrary());
+  /** Changes for collections the last dialog did not offer come last: they may hold up nothing. */
+  async function nextUnsynced() {
+    const state = await store.read([KEYS.library, KEYS.erome]);
+    const offered = new Set(eromeOf(state).collections.map(({ id }) => id));
+    const waiting = allUnsynced(libraryOf(state));
+    return (
+      waiting.find(({ collection: { eromeId } }) => !eromeId || offered.has(eromeId)) ?? waiting[0]
+    );
+  }
+
+  async function sendNext(
+    client: CollectionsClient,
+    { csrfToken }: Request<SaveSendRequest>,
+  ): Promise<SendResult> {
+    const next = await nextUnsynced();
     if (!next) return { kind: "ok", left: 0 } as const;
     const { collection, albumId, isWanted: saved } = next;
     const change = { albumId, collectionId: collection.id, saved, csrfToken };
     const { kind, isConfirmed, isReversed } = await reach(client, change, true);
+    if (kind === "missing") {
+      // That dialog may have shown which of the others this account can take.
+      const other = await nextUnsynced();
+      if (other?.albumId !== albumId || other.collection.id !== collection.id) {
+        return sendNext(client, { csrfToken });
+      }
+    }
     // An album Erome has removed would otherwise block everything queued up behind it.
     const isGone =
       !isConfirmed &&
@@ -225,12 +257,40 @@ export function createSaver(store: Store, newId: () => string): Saver {
     return { kind: kind === "ok" ? "network" : kind, left } as const;
   }
 
+  /** Only what Erome shows is recorded, so a like on the cards is one Erome has. */
+  async function react(client: ReactionsClient, request: Request<ReactRequest>) {
+    const { albumId, reaction, isOn, csrfToken, meta } = request;
+    const result = await client.react(albumId, reaction, isOn, csrfToken);
+    if (result.isOn !== null) {
+      const reactions = { [reaction]: result.isOn };
+      const ops: Op[] = [{ type: "mirrorReactions", albumId, reactions }];
+      if (meta) ops.push({ type: "libraryRemember", albumId, meta });
+      await store.dispatch({ type: "batch", ops });
+    } else if (result.kind === "gone") {
+      await store.dispatch({ type: "albumGone", albumId });
+    }
+    return result;
+  }
+
+  async function follow(client: FollowClient, request: Request<FollowRequest>) {
+    const { creator, isFollowing, isStarred, csrfToken } = request;
+    const result = await client.setFollowing(creator, isFollowing, csrfToken);
+    if (result.isFollowing === isFollowing) {
+      await store.dispatch({
+        type: isStarred ? "libraryAdd" : "libraryRemove",
+        list: { kind: "starredCreators" },
+        items: [creator.name],
+      });
+    }
+    return result;
+  }
+
   return {
     read: (client, { albumId }) => inTurn(() => read(client, albumId)),
     toggle,
     create,
     sendNext: (client, request) => inTurn(() => sendNext(client, request)),
-    react: (client, { albumId, reaction, isOn, csrfToken }) =>
-      inTurn(() => client.react(albumId, reaction, isOn, csrfToken)),
+    react: (client, request) => inTurn(() => react(client, request)),
+    follow: (client, request) => inTurn(() => follow(client, request)),
   };
 }

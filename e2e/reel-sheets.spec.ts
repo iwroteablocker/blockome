@@ -4,8 +4,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { album } from "../mock/server.mjs";
 import { censoredLabel } from "../src/dev/censor";
 import type { Library, Queue, RulesDoc } from "../src/domain/schema";
+import { VIEWPORT } from "./firefox";
 import { button, counter, fullscreenSettled, playing, readReel, reel } from "./reel";
-import { launchShell, overflow, sheet, undo } from "./shell";
+import { launchShell, overflow, sheet, sheetOverflow, undo } from "./shell";
 import type { ShellSession } from "./shell";
 
 const ALBUM = album(2);
@@ -94,19 +95,41 @@ describe("the rail", () => {
 });
 
 describe("Activity", () => {
-  it("names creator, reposters and commenters from the page alone, each once", async () => {
+  it("names creator and reposters once, and shows every comment, from the page alone", async () => {
     const start = session.mock.requests.length;
     await openActivity();
     const names = (group: string) => people(group).locator("b").allTextContents();
     expect(await names("Creator")).toEqual([creator(ALBUM.user)]);
     expect(await names("Reposted by")).toEqual(ALBUM.reposters.map(creator));
-    expect(await names("Commented")).toEqual(ALBUM.commenters.map(creator));
+    const [first = "", second = ""] = ALBUM.commenters;
+    expect(await names("Comments")).toEqual([first, second, first].map(creator));
+    // The mock's own words, replaced while censored: same words per line, none of them the page's.
+    const texts = sheet(session.page).locator(".bo-comment-text");
+    const shown = await texts.allTextContents();
+    expect(shown.map((text) => text.split("\n").map((line) => line.split(" ").length))).toEqual([
+      [3, 20],
+      [3],
+      [10],
+    ]);
+    expect(shown.join(" ")).not.toMatch(/somebody|harbor|kind|again/i);
+    const heights = await texts.evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().height),
+    );
+    expect(heights[0]).toBeGreaterThan(70);
     const pages = session.mock.requests
       .slice(start)
       .filter((line) => !/\/(media|thumb)\//.test(line));
     expect(pages).toEqual([]);
     expect(await overflow(session.page)).toBe(0);
+    expect(await sheetOverflow(session.page)).toBe(0);
     await session.screenshot("reel-activity-390.png");
+    await sheet(session.page).locator(".bo-comment").last().scrollIntoViewIfNeeded();
+    await session.screenshot("ux-activity-comments-390.png");
+    await session.page.setViewportSize({ width: 1440, height: 900 });
+    await sheet(session.page).locator(".bo-comment").last().scrollIntoViewIfNeeded();
+    expect(await sheetOverflow(session.page)).toBe(0);
+    await session.screenshot("ux-activity-comments-1440.png");
+    await session.page.setViewportSize(VIEWPORT);
   });
 
   it("queues a profile and stars a creator in one tap each, and both last", async () => {
@@ -157,7 +180,7 @@ describe("Activity", () => {
 
   it("opens a commenter's grid", async () => {
     await openActivity();
-    await people("Commented").first().locator(".bo-person-open").click();
+    await people("Comments").first().locator(".bo-person-open").click();
     await session.page.waitForURL(`**/${ALBUM.commenters[0]}`);
     await session.page.locator(".bo-profile-head").waitFor();
   });

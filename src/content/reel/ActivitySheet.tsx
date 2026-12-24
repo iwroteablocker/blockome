@@ -1,6 +1,6 @@
-/** An album's creator, tags, reposters and commenters, all read from its page: no extra request. */
+/** An album's creator, tags, reposters and comments, all read from its page: no extra request. */
 
-import type { AlbumPage, Person } from "../../erome/album-page";
+import type { AlbumPage, Comment, Person } from "../../erome/album-page";
 import { PersonRow, SectionHeader, TextButton } from "../../ui/primitives";
 import { Sheet } from "../../ui/sheet";
 import {
@@ -16,6 +16,47 @@ import { sheetSize } from "../shell";
 import type { Shell } from "../shell";
 import { TagSearch } from "../TagSearch";
 
+/** A profile the album's page names: open it, put it on Next Up, or star it. */
+function AlbumPerson({ shell, person, detail }: { shell: Shell; person: Person; detail?: string }) {
+  const { state, labels, run, goTo } = shell;
+  const { name, avatar } = person;
+  return (
+    <PersonRow
+      name={labels.creator(name)}
+      avatar={labels.image(name.toLowerCase(), avatar)}
+      detail={detail}
+      isQueued={isProfileQueued(state, name)}
+      isStarred={isCreatorStarred(state, name)}
+      onOpen={() => goTo({ kind: "profile", name, tab: "all" })}
+      onQueue={() => run(toggleQueuedProfile(state, name))}
+      onStar={() => run(toggleStarredCreator(state, name))}
+    />
+  );
+}
+
+/** Every comment in page order, each under its author, who may well come up again. */
+function Comments({ shell, comments }: { shell: Shell; comments: readonly Comment[] }) {
+  return (
+    <section aria-label="Comments">
+      <SectionHeader
+        title="Comments"
+        {...(comments.length > 1 ? { detail: String(comments.length) } : {})}
+      />
+      {comments.length === 0 && <p class="bo-sheet-note">No comments on this album.</p>}
+      {comments.map(({ id, author, text }) => (
+        <article key={id} class="bo-comment">
+          {author ? (
+            <AlbumPerson shell={shell} person={author} />
+          ) : (
+            <p class="bo-comment-unsigned">No profile linked</p>
+          )}
+          {text && <p class="bo-comment-text">{shell.labels.comment(text)}</p>}
+        </article>
+      ))}
+    </section>
+  );
+}
+
 /** `none` says why a group can be empty; without it an empty group is left out. */
 function PeopleGroup(props: {
   shell: Shell;
@@ -26,7 +67,7 @@ function PeopleGroup(props: {
   /** Offers to put everyone of the group who is not on Next Up yet there. */
   canQueueAll?: boolean;
 }) {
-  const { state, labels, run, goTo } = props.shell;
+  const { state, run } = props.shell;
   const waiting = props.people
     .map(({ name }) => name)
     .filter((name) => !isProfileQueued(state, name));
@@ -47,18 +88,8 @@ function PeopleGroup(props: {
         )}
       </SectionHeader>
       {props.people.length === 0 && <p class="bo-sheet-note">{props.none}</p>}
-      {props.people.map(({ name, avatar }) => (
-        <PersonRow
-          key={name}
-          name={labels.creator(name)}
-          avatar={labels.image(name.toLowerCase(), avatar)}
-          detail={props.role}
-          isQueued={isProfileQueued(state, name)}
-          isStarred={isCreatorStarred(state, name)}
-          onOpen={() => goTo({ kind: "profile", name, tab: "all" })}
-          onQueue={() => run(toggleQueuedProfile(state, name))}
-          onStar={() => run(toggleStarredCreator(state, name))}
-        />
+      {props.people.map((person) => (
+        <AlbumPerson key={person.name} shell={props.shell} person={person} detail={props.role} />
       ))}
     </section>
   );
@@ -90,13 +121,7 @@ export function ActivitySheet(props: {
         canQueueAll
         none="Nobody named here. Erome shows reposters only while you are logged in."
       />
-      <PeopleGroup
-        shell={shell}
-        title="Commented"
-        role="Commented here"
-        people={album.commenters}
-        none="No comments on this album."
-      />
+      <Comments shell={shell} comments={album.comments} />
       <p class="bo-profile-note">
         Next Up is a to-do list you work through. A star stays until you remove it.
       </p>

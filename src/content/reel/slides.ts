@@ -5,9 +5,10 @@ import type { AlbumCard } from "../../erome/list-page";
 import type { PageFailure } from "../../erome/page-source";
 import type { AlbumLoad } from "../use-album";
 
+/** A media slide's `id` is its item's place among all the album's clips and photos, shown or not. */
 export type Slide =
   | { kind: "previous"; card: AlbumCard }
-  | { kind: "media"; item: AlbumMedia }
+  | { kind: "media"; item: AlbumMedia; id: number }
   | { kind: "next"; card: AlbumCard }
   | { kind: "end" }
   | { kind: "loading" }
@@ -18,12 +19,30 @@ export type Neighbours = { previous: AlbumCard | null; following: AlbumCard | nu
 
 const isClip = (item: AlbumMedia) => item.kind === "clip";
 
+export const hasClipsAndPhotos = (media: readonly AlbumMedia[]) =>
+  media.some(isClip) && !media.every(isClip);
+
+/** Without photos an album that has clips shows those alone; a photo album keeps its photos. */
+function mediaSlides(media: readonly AlbumMedia[], withPhotos: boolean): Slide[] {
+  const isEverything = withPhotos || !media.some(isClip);
+  return media.flatMap((item, id) =>
+    isEverything || isClip(item) ? [{ kind: "media", item, id }] : [],
+  );
+}
+
 /**
- * "Only albums with videos" also means only the videos of an album that has some. A photo album
- * opened on purpose still shows its photos.
+ * Where the album's item `id` lies among these slides, or else the shown one nearest to it, the
+ * later of two. -1 while there is no media.
  */
-function shownMedia(media: readonly AlbumMedia[], videosOnly: boolean): readonly AlbumMedia[] {
-  return videosOnly && media.some(isClip) ? media.filter(isClip) : media;
+export function slideOf(slides: readonly Slide[], id: number): number {
+  let found = -1;
+  let gap = Infinity;
+  slides.forEach((slide, at) => {
+    if (slide.kind !== "media" || Math.abs(slide.id - id) > gap) return;
+    found = at;
+    gap = Math.abs(slide.id - id);
+  });
+  return found;
 }
 
 /**
@@ -34,7 +53,7 @@ function shownMedia(media: readonly AlbumMedia[], videosOnly: boolean): readonly
 export function slidesFor(
   load: AlbumLoad,
   { previous, following }: Neighbours,
-  videosOnly: boolean,
+  withPhotos: boolean,
 ): Slide[] {
   const before: Slide[] = previous ? [{ kind: "previous", card: previous }] : [];
   if (load.status === "loading") return [...before, { kind: "loading" }];
@@ -43,11 +62,7 @@ export function slidesFor(
     const failed: Slide = { kind: "failed", reason: load.reason };
     return [...before, failed, ...(load.reason === "gone" && following ? [after] : [])];
   }
-  return [
-    ...before,
-    ...shownMedia(load.album.media, videosOnly).map((item) => ({ kind: "media", item }) as const),
-    after,
-  ];
+  return [...before, ...mediaSlides(load.album.media, withPhotos), after];
 }
 
 /** An album page as the card a list shows for it. A list's own cover is the better picture. */

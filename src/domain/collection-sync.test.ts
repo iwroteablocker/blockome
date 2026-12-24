@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { collectionState, mirrorDialog } from "./collection-sync";
+import { allUnsynced, collectionState, mirrorDialog } from "./collection-sync";
 import { applyOp, libraryOf } from "./ops";
 import type { Op } from "./ops";
+import type { Reactions } from "../erome/reactions";
 import { EMPTY_LIBRARY, KEYS } from "./schema";
 import type { AlbumMeta, Library, LocalCollection } from "./schema";
 
@@ -96,17 +97,81 @@ describe("a Save dialog", () => {
     ]);
   });
 
-  it("keeps the collections of an account that is gone, and links them again when it is back", () => {
-    const library = { ...LIBRARY, collections: [linked] };
-    const other = mirrorDialog(library, "mk9", { collections: [TWO], savedIn: [] }, NOW);
-    expect(other?.collections[0]).toEqual({ ...linked, eromeId: undefined });
-    const back = mirrorDialog(
-      other as Library,
-      "mk1",
-      { collections: [ONE], savedIn: ["c1"] },
-      NOW,
-    );
-    expect(back?.collections[0]).toEqual({ ...linked, pending: ["mk2", "mk3"] });
+  it("never ties a collection that is to stay on the phone to one of the same name", () => {
+    const phone: LocalCollection = { ...own, name: "Two", scope: "device" };
+    const after = mirror({ ...LIBRARY, collections: [phone] }, ["c2"], [TWO]);
+    expect(after).toEqual([
+      phone,
+      { id: "erome-c2", eromeId: "c2", name: "Two", albums: ["mk1"], createdAt: NOW },
+    ]);
+  });
+
+  it("ties a mirror an older version let go of to its twin again, with nothing to send", () => {
+    const loose: LocalCollection = { ...linked, scope: "device" };
+    delete loose.eromeId;
+    expect(mirror({ ...LIBRARY, collections: [loose] }, ["c1"])).toEqual([linked]);
+  });
+});
+
+describe("a Save dialog that leaves collections out", () => {
+  const albumsOf = (at: number) => Array.from({ length: 30 }, (_, n) => `mk${at * 30 + n}`);
+  const collections = Array.from({ length: 10 }, (_, at) => ({
+    id: `erome-c${at}`,
+    eromeId: `c${at}`,
+    name: `Collection ${at}`,
+    albums: albumsOf(at),
+    createdAt: 1,
+  }));
+  const library: Library = { ...EMPTY_LIBRARY, collections };
+  const offered = collections.map(({ eromeId, name }) => ({ id: eromeId, name }));
+  const other = [{ id: "x1", name: "Collection 3" }];
+
+  it.each([
+    ["none, all being there", offered, ["c0"], 10],
+    ["every one, having no rows", [], [], 10],
+    ["every one, being another account's", other, ["x1"], 11],
+    ["one, deleted on Erome", offered.slice(1), [], 10],
+  ])("unlinks nothing and leaves nothing waiting: %s", (_name, rows, savedIn, linkedCount) => {
+    const dialog = { collections: rows, savedIn };
+    const after = mirrorDialog(library, "mk0", dialog, NOW) ?? library;
+    expect(after.collections.filter(({ eromeId }) => eromeId)).toHaveLength(linkedCount);
+    expect(allUnsynced(after)).toEqual([]);
+    expect(after.collections.slice(0, 10)).toEqual(collections);
+  });
+});
+
+describe("what is known of likes and reposts", () => {
+  const mirrored = (library: Library, reactions: Reactions) =>
+    apply(library, { type: "mirrorReactions", albumId: "mk9", reactions });
+
+  it("follows Erome both ways, and leaves alone what Erome did not say", () => {
+    const { after, inverse } = mirrored(LIBRARY, { like: true, repost: true });
+    expect([after.liked, after.reposted, inverse]).toEqual([["mk9"], ["mk9"], null]);
+    const { after: later } = mirrored(after, { like: false });
+    expect([later.liked, later.reposted]).toEqual([[], ["mk9"]]);
+  });
+
+  it("keeps the details of a liked album", () => {
+    const { after } = mirrored(LIBRARY, { like: true });
+    const op: Op = { type: "libraryRemember", albumId: "mk9", meta: META };
+    expect(apply(after, op).after.albumMeta.mk9).toEqual(META);
+  });
+});
+
+describe("a library from before collections could stay on the phone", () => {
+  it("keeps what Erome does not have there, and lets later ones go to both", () => {
+    const old: Partial<Library> = { ...LIBRARY };
+    delete old.liked;
+    delete old.reposted;
+    const state = { [KEYS.library]: old };
+    const op: Op = { type: "createCollection", id: "new", name: "New" };
+    const after = libraryOf({ ...state, ...applyOp(state, op, NOW).writes });
+    expect(after.collections.map(({ id, scope }) => [id, scope])).toEqual([
+      ["erome-c1", undefined],
+      ["own", "device"],
+      ["new", undefined],
+    ]);
+    expect(allUnsynced(after)).toEqual([]);
   });
 });
 
@@ -148,6 +213,7 @@ describe("the state of a collection", () => {
     ["confirmed", linked, {}, "synced"],
     ["with a change under way", { ...linked, pending: ["mk1"] }, {}, "waiting"],
     ["unknown to Erome", own, {}, "waiting"],
+    ["kept on the phone", { ...own, scope: "device" }, {}, "device"],
     [
       "waiting only for a removed album",
       { ...linked, pending: ["mk1"] },

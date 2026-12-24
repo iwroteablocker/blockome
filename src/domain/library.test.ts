@@ -19,6 +19,8 @@ const LIBRARY: Library = {
   starredCreators: ["creator-01", "creator-02", "creator-03"],
   pinnedTags: ["harbor lights"],
   albumMeta: { mk000001: META },
+  liked: [],
+  reposted: [],
 };
 
 function apply(library: Library, op: Op) {
@@ -47,6 +49,15 @@ describe("library ops and their inverses", () => {
       {
         collections: LIBRARY.collections.map((entry) =>
           entry.id === "two" ? { ...entry, name: "Second" } : entry,
+        ),
+      },
+    ],
+    [
+      "keeps a collection on the phone",
+      { type: "scopeCollection", id: "two", isDeviceOnly: true },
+      {
+        collections: LIBRARY.collections.map((entry) =>
+          entry.id === "two" ? { ...entry, scope: "device" } : entry,
         ),
       },
     ],

@@ -1,5 +1,7 @@
 /** Reads Erome's grid pages (Explore, search, profile) into typed cards, and fetches the next one. */
 
+import { parseFollow } from "./follow";
+import type { Follow } from "./follow";
 import { isInterstitialPage } from "./interstitial";
 import { parseEromeUrl } from "./links";
 import { fetchPage, imageUrl, resolveUrl, textOf } from "./page-source";
@@ -23,7 +25,13 @@ export type AlbumCard = {
   images: number;
 };
 
-export type ListPage = { cards: AlbumCard[]; nextUrl: string | null; profileAvatar: string | null };
+/** `profileAvatar` and `follow` are about the creator of a profile, and `null` on other lists. */
+export type ListPage = {
+  cards: AlbumCard[];
+  nextUrl: string | null;
+  profileAvatar: string | null;
+  follow: Follow;
+};
 
 export type ListResult = { ok: true; page: ListPage } | { ok: false; reason: PageFailure };
 
@@ -68,7 +76,8 @@ export function parseListPage(page: Document, route: ListRoute, pageUrl: string)
     .filter((card) => card !== null);
   if (elements.length > 0 && cards.length === 0) return { ok: false, reason: "unreadable" };
   const profileAvatar = imageUrl(page, PROFILE_AVATAR, pageUrl);
-  return { ok: true, page: { cards, nextUrl: nextUrl(page, pageUrl), profileAvatar } };
+  const follow = route.kind === "profile" ? parseFollow(page) : null;
+  return { ok: true, page: { cards, nextUrl: nextUrl(page, pageUrl), profileAvatar, follow } };
 }
 
 /** Fetches and reads one more page of the same list. */

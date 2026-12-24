@@ -8,6 +8,13 @@
   color: var(--bo-accent);
   font: var(--bo-type-label);
 }
+/* The album in the reel, above the lists: one tap queues it to watch again. */
+.bo-queue-current {
+  display: flex;
+  align-items: center;
+  gap: var(--bo-space-3);
+  padding-bottom: var(--bo-space-2);
+}
 .bo-queue-modes {
   display: flex;
   gap: 6px;

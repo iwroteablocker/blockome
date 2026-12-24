@@ -10,14 +10,14 @@ import type { AlbumCard } from "../../erome/list-page";
 import { Icon } from "../../ui/icon";
 import { toggleFit } from "../actions";
 import { buildAlbumViews } from "../album-view";
-import { useFullscreenExit } from "../fullscreen";
+import { enterFullscreen, useFullscreenExit } from "../fullscreen";
 import type { Shell } from "../shell";
 import type { AlbumLoad } from "../use-album";
 import { Caption, ClipLine, Rail, ReelTop, SoundPill } from "./ReelControls";
 import { ReelSheets } from "./ReelSheets";
 import { ReelSlide, useShapes } from "./ReelSlide";
 import { Scrubber } from "./Scrubber";
-import { cardOf, slidesFor } from "./slides";
+import { cardOf, hasClipsAndPhotos, slideOf, slidesFor } from "./slides";
 import { useGestures } from "./use-gestures";
 import { usePlayer } from "./use-player";
 import { useQueueOutcome } from "./use-queue-outcome";
@@ -37,9 +37,15 @@ type Props = {
   onPrevious: () => void;
   /** Moves on to `following`. */
   onNext: () => void;
-  /** The clip to open at, and where the reel reports the one on screen. */
+  /**
+   * The clip or photo to open at, by its place in the album, and where the reel reports the one
+   * on screen.
+   */
   startClip: number;
   onClip: (clip: number) => void;
+  /** Whether this stop of the trail has already taken its album off Next Up. */
+  hasLeftQueue: boolean;
+  onLeftQueue: () => void;
   /** The albums of the list below, `null` on the album's own page. */
   albums: readonly AlbumFacts[] | null;
   onRetry: () => void;
@@ -51,12 +57,20 @@ function tagsOf(load: AlbumLoad): string[] {
   return [...new Set(load.album.tags.map(normalizeTag))].filter(Boolean);
 }
 
+type AlbumReelProps = Props & {
+  sound: Sound;
+  /** What the Photos pill was last set to, `null` while it was not touched. */
+  photoChoice: boolean | null;
+  onPhotoChoice: (withPhotos: boolean) => void;
+};
+
 /** One album. The next one starts from scratch; what outlives an album sits in `Reel`. */
-function AlbumReel(props: Props & { sound: Sound }) {
+function AlbumReel(props: AlbumReelProps) {
   const { shell, load, card, previous, following, sound } = props;
   const { state, sheet, albumId } = shell;
   const settings = settingsOf(state);
-  const { videosOnly } = settings;
+  // "Only albums with videos" also means only the videos of an album, until the pill says more.
+  const withPhotos = props.photoChoice ?? !settings.videosOnly;
   const root = useRef<HTMLElement>(null);
   const player = usePlayer();
   const shapes = useShapes();
@@ -64,16 +78,14 @@ function AlbumReel(props: Props & { sound: Sound }) {
   const [hasEnded, setEnded] = useState(false);
   const ahead = hasEnded ? null : following;
   const slides = useMemo(
-    () => slidesFor(load, { previous, following: ahead }, videosOnly),
-    [load, previous, ahead, videosOnly],
+    () => slidesFor(load, { previous, following: ahead }, withPhotos),
+    [load, previous, ahead, withPhotos],
   );
   const clipCount = slides.filter(({ kind }) => kind === "media").length;
   /** Slides before the album's first own one. */
   const lead = previous ? 1 : 0;
-  const { scroller, index, settled, goTo, step } = useSnapScroll(
-    slides.length,
-    lead + props.startClip,
-  );
+  const [start] = useState(() => Math.max(lead, slideOf(slides, props.startClip)));
+  const { scroller, index, settled, goTo, step, jumpTo } = useSnapScroll(slides.length, start);
   const clip = index - lead;
   const tags = useMemo(() => tagsOf(load), [load]);
 
@@ -95,9 +107,17 @@ function AlbumReel(props: Props & { sound: Sound }) {
     if (resting === "end") setEnded(true);
   }, [resting]);
   useEffect(() => {
-    if (item) props.onClip(clip);
-  }, [item, clip]);
-  useQueueOutcome({ shell, load, clip, item, video: player.video });
+    if (active?.kind === "media") props.onClip(active.id);
+  }, [item]);
+  const { hasLeftQueue, onLeftQueue } = props;
+  useQueueOutcome({ shell, load, clip, item, video: player.video, hasLeftQueue, onLeftQueue });
+
+  const togglePhotos = () => {
+    if (active?.kind !== "media") return;
+    const next = slidesFor(load, { previous, following: ahead }, !withPhotos);
+    props.onPhotoChoice(!withPhotos);
+    jumpTo(slideOf(next, active.id));
+  };
 
   /** Starting over by hand rather than with `loop`, so that a clip still counts as played. */
   const finishClip = (at: number, video: HTMLVideoElement) => {
@@ -140,21 +160,25 @@ function AlbumReel(props: Props & { sound: Sound }) {
       >
         <div class="bo-reel-stage" {...gestures}>
           <div ref={scroller} class="bo-reel-scroller">
-            {slides.map((slide, at) => (
-              <div key={at} class="bo-slide">
-                {Math.abs(at - index) <= 1 && (
-                  <ReelSlide
-                    {...props}
-                    slide={slide}
-                    seed={`${albumId}-${at - lead}`}
-                    distance={at - index}
-                    shapes={shapes}
-                    player={player}
-                    onEnded={(video) => finishClip(at, video)}
-                  />
-                )}
-              </div>
-            ))}
+            {slides.map((slide, at) => {
+              // By item, so that a clip plays on while photos come and go around it.
+              const key = slide.kind === "media" ? slide.id : slide.kind;
+              return (
+                <div key={key} class="bo-slide">
+                  {Math.abs(at - index) <= 1 && (
+                    <ReelSlide
+                      {...props}
+                      slide={slide}
+                      seed={`${albumId}-${key}`}
+                      distance={at - index}
+                      shapes={shapes}
+                      player={player}
+                      onEnded={(video) => finishClip(at, video)}
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
         <div class="bo-reel-scrim" />
@@ -178,7 +202,10 @@ function AlbumReel(props: Props & { sound: Sound }) {
               position={clip + 1}
               count={clipCount}
               following={following}
-              onNext={props.onNext}
+              onNext={() => {
+                enterFullscreen();
+                props.onNext();
+              }}
             />
             {item.kind === "clip" && (
               <Scrubber video={player.video} onScrubbing={player.setScrubbing} />
@@ -189,13 +216,9 @@ function AlbumReel(props: Props & { sound: Sound }) {
           shell={shell}
           fit={shape && fitOf(settings)[shape]}
           isClip={item?.kind === "clip"}
+          photos={album && item && hasClipsAndPhotos(album.media) ? withPhotos : null}
+          onPhotos={togglePhotos}
           onFit={() => shape && shell.run(toggleFit(state, shape))}
-          onCapture={() =>
-            shell.openSheet({
-              type: "capture",
-              page: load.status === "ready" ? load.page : null,
-            })
-          }
         />
       </section>
       {album && view && (
@@ -213,10 +236,17 @@ function AlbumReel(props: Props & { sound: Sound }) {
 
 export function Reel(props: Props) {
   const sound = useSound(props.shell.albumId);
+  const [photoChoice, setPhotoChoice] = useState<boolean | null>(null);
   useFullscreenExit(props.shell.leaveAlbum);
   return (
     <div class="bo-reel-layer">
-      <AlbumReel key={props.shell.albumId} {...props} sound={sound} />
+      <AlbumReel
+        key={props.shell.albumId}
+        {...props}
+        sound={sound}
+        photoChoice={photoChoice}
+        onPhotoChoice={setPhotoChoice}
+      />
     </div>
   );
 }

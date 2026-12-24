@@ -74,6 +74,21 @@ export function removeQueued(albums: string[], profiles: string[]): Action {
   };
 }
 
+/** Queued anew, at the end: a fresh stamp, so that having opened it since does not skip it. */
+export function keepForLater({ card }: AlbumView): Action {
+  const albums = [{ id: card.id, meta: albumMeta(card) }];
+  return {
+    op: {
+      type: "batch",
+      ops: [
+        { type: "queueRemove", albums: [card.id], profiles: [] },
+        { type: "queueAdd", albums, profiles: [], placement: "end" },
+      ],
+    },
+    text: "Kept for later",
+  };
+}
+
 export function queueAlbums(cards: readonly AlbumView["card"][], text: string): Action {
   const albums = cards.map((card) => ({ id: card.id, meta: albumMeta(card) }));
   return { op: { type: "queueAdd", albums, profiles: [], placement: "end" }, text };

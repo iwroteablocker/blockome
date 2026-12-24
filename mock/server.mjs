@@ -15,6 +15,12 @@
  * clips. `?media=offsite` points them at another host, as Erome's do; nothing answers there.
  *
  * Searches: `/search?q=nothing` finds no album, `/search?q=photos` many pages of photo albums.
+ *
+ * Albums, creators and the visitor have an internal number beside their id or name, as on Erome:
+ * `add-album`, `unsave` and `follow` take only the number, everything else only the id.
+ *
+ * Still placeholders, since nobody has recorded them: the rows of `/user/collections`, the grid of
+ * `/c/<id>`, and `/user/following`. They exist for the dev capture to read.
  */
 
 import { createReadStream, statSync } from "node:fs";
@@ -28,6 +34,9 @@ const CARDS_PER_PAGE = 36;
 const PAGE_COUNT = 3;
 const PHOTO_PAGE_COUNT = 9;
 const INTERNAL_ID_BASE = 7_000_000;
+const USER_NUMBER_BASE = 1_000_000;
+/** Whose account a logged-in visitor uses. The page of this creator is their own. */
+const OWN_NAME = "creator-00";
 const CREATOR_COUNT = 12;
 const WORDS = ["sunrise", "harbor", "meadow", "lantern", "granite", "willow", "orbit", "pebble"];
 const COLLECTIONS = [
@@ -35,6 +44,15 @@ const COLLECTIONS = [
   { id: "c102", name: "Collection two" },
   { id: "c103", name: "Collection three" },
 ];
+/** Stand-ins for Erome's static files, which the dev capture learns its vocabulary from. */
+const STATIC_FILES = {
+  "/css/app.css": ["text/css", ".btn-pink { color: pink; }"],
+  "/js/main.js": [
+    "text/javascript",
+    "/* Words Erome's scripts would use: collection_row album_id success added removed */",
+  ],
+};
+const ACCOUNT_LISTS = ["/user/liked", "/user/saved", "/user/feed", "/user/following"];
 
 /** The clip files of an album's first, second and third clip, and how the page announces them. */
 const ALBUM_CLIPS = [
@@ -51,6 +69,14 @@ const escapeHtml = (value) =>
   String(value).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 const creatorName = (index) => `creator-${pad((index % CREATOR_COUNT) + 1, 2)}`;
+
+const albumNumber = (id) => INTERNAL_ID_BASE + Number(id.slice(2));
+const albumOf = (number) => `mk${pad(Number(number) - INTERNAL_ID_BASE, 6)}`;
+const userNumber = (name) => USER_NUMBER_BASE + Number(name.slice(-2));
+
+/** An icon as Erome draws it; `extra` is `pink` on a control that is on. */
+const icon = (name, extra = "") => `<svg class="svg-fa svg-${name} ${extra}"></svg>`;
+const NEED_ACCOUNT = `data-toggle="modal" data-target="#needAccount"`;
 
 /** Album n (1-based) is fully determined by its index, so every run serves the same pages. */
 export function album(index) {
@@ -117,9 +143,23 @@ const TAB_LINKS = {
 const tabs = (kind) =>
   `<div id="tabs">${TAB_LINKS[kind].map((href) => `<a class="menu-tab" href="${href}">Tab</a>`).join("")}</div>`;
 
-const profileHead = (name) => `<div id="user">
+const followContent = (isOn) =>
+  isOn ? `${icon("fas-fa-check", "pink")} Following` : `${icon("fas-fa-plus")} Follow`;
+
+/** The visitor's own profile has no such button, and a guest's asks for an account. */
+function followButton(name, { isGuest, follows }) {
+  if (isGuest)
+    return `<button class="btn btn-pink" ${NEED_ACCOUNT}>${followContent(false)}</button>`;
+  if (name === OWN_NAME) return "";
+  const number = userNumber(name);
+  const isOn = follows.has(number);
+  const state = isOn ? "btn-grey user-unfollow" : "btn-pink user-follow";
+  return `<button class="btn ${state} user-follow-${number}" data-id="${number}">${followContent(isOn)}</button>`;
+}
+
+const profileHead = (name, state) => `<div id="user">
   <div class="text-center relative"><img class="avatar" src="/thumb/${name}.svg" alt=""></div>
-  <div class="text-center"><h1 class="username">${name}</h1></div>
+  <div class="text-center"><h1 class="username">${name}</h1>${followButton(name, state)}</div>
 </div>`;
 
 /**
@@ -141,8 +181,10 @@ function layout({ title, head = "", body, guest }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="csrf-token" content="${CSRF_TOKEN}">
 <title>${escapeHtml(title)}</title>${head}
-</head><body${guest ? "" : ' class="logged-in"'}>
+<link rel="stylesheet" href="/css/app.css?v=1"><script src="/js/main.js?v=1" defer></script>
+</head><body>
 <nav id="navbar"><a href="/explore">Explore</a> <a href="/explore/new">New</a>
+${guest ? `<a id="nav-sign-in" href="/user/login">Sign in</a>` : `<a href="/user/saved">Saved</a> <a id="nav-right" href="/${OWN_NAME}">${icon("fas-fa-circle-user")}</a>`}
 <form action="/search" method="GET"><input name="q"></form></nav>
 <div id="page">${body}</div>
 <div id="dialogModal" class="modal"></div><div id="needAccount" class="modal"></div>
@@ -150,7 +192,7 @@ function layout({ title, head = "", body, guest }) {
 }
 
 /** Erome leaves the grid out altogether when a list is empty; its tabs stay. */
-function listPage(url, isAccepted, options) {
+function listPage(url, { isAccepted, isGuest }, options) {
   const { title, path, entries, byline, kind } = options;
   const { pageCount = PAGE_COUNT, top = "", extraClass = "" } = options;
   const page = Number(url.searchParams.get("page") ?? "1");
@@ -166,9 +208,41 @@ function listPage(url, isAccepted, options) {
   return layout({
     title,
     head,
-    guest: url.searchParams.get("as") === "guest",
+    guest: isGuest,
     body: `${ageNotice(url, isAccepted)}${top}${tabs(kind)}${listed.length > 0 ? grid : "<p>No results</p>"}`,
   });
+}
+
+/** Erome's own lists have more cards; what matters is that they are plain grids. */
+function accountList(url, offset, top = "") {
+  const page = Number(url.searchParams.get("page") ?? "1");
+  const next = `${url.pathname}?page=${page + 1}`;
+  const head = page < PAGE_COUNT ? `\n<link rel="next" href="${next}">` : "";
+  const cards = albumsFor(offset, page)
+    .slice(0, 4)
+    .map((entry) => card(entry, "full"))
+    .join("\n");
+  const body = `${top}<div id="albums" class="page-content row">\n${cards}\n</div>`;
+  return layout({ title: "Mine", head, body });
+}
+
+function collectionsPage(collections) {
+  const rows = collections.map(
+    ({ id, name }) =>
+      `<div class="collection_row" id="collection_${id}" data-id="${id}"><a href="/c/${id}">${escapeHtml(name)}</a></div>`,
+  );
+  const links = `<a href="/user/logout">Log out</a> <a href="/user/following">Following</a>`;
+  return layout({ title: "Collections", body: `${links}\n${rows.join("\n")}` });
+}
+
+/** The account pages, which only a logged-in visitor has. */
+function handleAccount(url, response, { collections, isGuest }) {
+  const path = url.pathname;
+  const collection = /^\/c\/(\w+)$/.exec(path);
+  if (path !== "/user/collections" && !collection && !ACCOUNT_LISTS.includes(path)) return false;
+  if (isGuest) return response.writeHead(302, { location: "/" }).end();
+  if (path === "/user/collections") return html(response, 200, collectionsPage(collections));
+  return html(response, 200, accountList(url, collection ? 800 : 900));
 }
 
 const personLinks = (name) =>
@@ -184,25 +258,44 @@ function clipItem(entry, slot, mediaBase) {
 const photoItem = (entry, slot) =>
   `<div class="img"><div class="img-box"><img class="img-front" src="/thumb/${entry.id}-${slot}.svg" width="270" height="480" alt=""></div><div class="img-blur"><img class="img-back" src="/thumb/${entry.id}-${slot}.svg" alt=""></div></div>`;
 
-/** The first commenter comes back at the end, and a comment names a profile in its text. */
+/**
+ * The first commenter comes back at the end. The first comment has two lines and names a profile
+ * in its text.
+ */
 function comments({ commenters, user }) {
   const authors = commenters.length ? [...commenters, commenters[0]] : [];
+  const texts = [
+    `Words for <a href="/${user}-elsewhere">somebody</a>.<br>
+      The second line is about the light on the harbor, and it runs long enough to wrap on a phone.`,
+    "Short and kind.",
+    "Back again: the end of it is the best part.",
+  ];
   const rows = authors.map(
     (name, at) =>
-      `<div id="comment_${at + 1}">${personLinks(name)}<div class="comment-content"><span class="comment-text">Words for <a href="/${user}-elsewhere">somebody</a></span></div></div>`,
+      `<div id="comment_${at + 1}">${personLinks(name)}<div class="comment-content"><span class="comment-text">${texts[at]}</span></div></div>`,
   );
   return `<div class="comments"><h2 class="comments-title">Comments</h2><div class="list-comment">${rows.join("\n")}</div></div>`;
 }
 
-/** The class names and endpoints are assumed, as src/erome/reactions.ts explains. */
-function reactionButtons(entry, isGuest, reactions) {
-  const target = isGuest ? ` data-toggle="modal" data-target="#needAccount"` : "";
-  const isOn = (kind) => (reactions.has(`/a/${entry.id}/${kind}`) ? " active" : "");
-  const button = (kind) => `<a class="album-${kind}${isOn(kind)}"${target}>${kind}</a>`;
-  return `${button("like")}\n${button("repost")}`;
+const repostContent = (isOn, count) =>
+  `${icon("fas-fa-retweet", isOn ? "pink" : "")}<b><span id="repost_count">${count || ""}</span></b>`;
+
+/** Like changes its class with its state, Repost only its icon. A guest gets Repost all the same. */
+function reactionButtons({ id, reposters }, { isGuest, likes, reposts }) {
+  const isLiked = likes.has(id);
+  const heart = icon(isLiked ? "fas-fa-heart" : "far-fa-heart", isLiked ? "pink" : "");
+  const likeState = isLiked ? "album-unlike" : "album-like";
+  const like = isGuest
+    ? `<button class="btn btn-grey" ${NEED_ACCOUNT} aria-label="Like">${heart}</button>`
+    : `<button class="btn btn-grey ${likeState}" data-id="${id}">${heart}<b><span id="like_count"></span></b></button>`;
+  const isOn = !isGuest && reposts.has(id);
+  const count = reposters.length + Number(isOn);
+  return `${like}
+<button class="btn btn-grey album-repost" data-id="${id}" aria-label="Repost">${repostContent(isOn, count)}</button>`;
 }
 
-function albumPage(url, index, { isGuest, reactions, isAccepted }) {
+function albumPage(url, index, state) {
+  const { isGuest, isAccepted } = state;
   const entry = album(index);
   const mediaBase = url.searchParams.get("media") === "offsite" ? "https://media.invalid" : "";
   const media = [
@@ -218,8 +311,9 @@ function albumPage(url, index, { isGuest, reactions, isAccepted }) {
     .map((tag) => `<a class="album-tag" href="/search?q=${tag}">#${tag}</a>`)
     .join(" ");
   const save = isGuest
-    ? `<a class="save-collection" data-toggle="modal" data-target="#needAccount">Save</a>`
-    : `<a class="save-collection" id="save-collection-${entry.id}" data-target="#dialogModal">Save</a>`;
+    ? `<button class="btn btn-grey" id="album-${entry.id}" ${NEED_ACCOUNT}>${icon("far-fa-bookmark")}</button>`
+    : `<button class="btn btn-grey save-collection" id="save-collection-${entry.id}">${icon("far-fa-bookmark")}</button>`;
+  // Assumed: the pages captured so far name reposters only in the Repost dialog.
   const reposts =
     isGuest || entry.reposters.length === 0
       ? ""
@@ -227,10 +321,10 @@ function albumPage(url, index, { isGuest, reactions, isAccepted }) {
   return layout({
     title: entry.title,
     guest: isGuest,
-    body: `${ageNotice(url, isAccepted)}<div class="user-profile">${personLinks(entry.user)}</div>
+    body: `${ageNotice(url, isAccepted)}<div class="user-profile">${personLinks(entry.user)}${followButton(entry.user, state)}</div>
 <h1 class="album-title-page">${escapeHtml(entry.title)}</h1>
 ${save}
-${reactionButtons(entry, isGuest, reactions)}
+${reactionButtons(entry, state)}
 ${reposts}
 ${media}
 <p class="mt-10">${tags}</p>
@@ -239,23 +333,37 @@ ${comments(entry)}
   });
 }
 
-function saveDialog(albumId, collections) {
+const dialogHead = `<div class="modal-header"><button type="button" class="close" data-dismiss="modal"><span>x</span></button><h4 class="modal-title">Title</h4></div>`;
+
+function saveDialog(albumId, { collections }) {
   const rows = collections
     .map(({ id, name, albums }) => {
       const checked = albums.has(albumId) ? " checked" : "";
-      return `<label class="collection-row"><input type="checkbox" class="checkbox-collection" data-collection="${id}" data-album="${albumId}"${checked}> <span class="collection-name">${escapeHtml(name)}</span></label>`;
+      return `<div class="form-group"><div class="checkbox"><label><input type="checkbox" class="checkbox-collection" data-collection="${id}" data-album="${albumNumber(albumId)}"${checked}> ${escapeHtml(name)}</label></div></div>`;
     })
     .join("\n");
-  return `<div class="modal-content save-dialog">\n${rows}\n<a class="create-collection" href="/collections/modal/create/${albumId}">New collection</a></div>`;
+  return `${dialogHead}<div class="modal-body">
+<div><button class="btn btn-grey unsave-collection" id="save-collection-${albumId}">${icon("fas-fa-bookmark", "pink")}</button> Saved</div>
+<button class="btn btn-pink new-collection" data-album="${albumId}">${icon("fas-fa-plus")} New collection</button>
+<div class="reposts">${rows}</div></div>`;
 }
 
 const DIALOGS = {
-  save: (albumId, collections) => saveDialog(albumId, collections),
+  save: saveDialog,
   unsave: (albumId) =>
-    `<div class="modal-content"><button class="unsave-album-action" data-id="${albumId}">Remove</button></div>`,
+    `<div class="modal-body">Sure?</div><div class="modal-footer"><button type="button" class="btn btn-primary unsave-album-action" data-id="${albumNumber(albumId)}">Remove</button></div>`,
   create: (albumId) =>
-    `<div class="modal-content"><form class="create-collection-form" action="/collections/create" method="POST"><input type="hidden" name="album_id" value="${albumId}"><input name="name"><button type="submit">Create</button></form></div>`,
+    `${dialogHead}<div class="modal-body"><form id="newCollectionFromAlbum" class="form-horizontal" role="form" method="POST"><input type="hidden" name="_token" value="${CSRF_TOKEN}"><input type="hidden" name="album_id" value="${albumNumber(albumId)}"><label for="collectionName">Name</label><input type="text" class="form-control" id="collectionName" name="name" required><button type="submit" class="btn btn-pink submit-flag">Create</button></form></div>`,
 };
+
+/** Pink makes a repost and grey takes it back. A guest is shown the pink one. */
+function repostDialog(id, { isGuest, reposts }) {
+  const { reposters } = album(Number(id.slice(2)));
+  const isOn = !isGuest && reposts.has(id);
+  const names = [...(isOn ? [OWN_NAME] : []), ...reposters];
+  const people = names.map((name) => `<div class="user-list-name">${personLinks(name)}</div>`);
+  return `${dialogHead}<div class="modal-body"><button class="btn ${isOn ? "btn-grey" : "btn-pink"} repost" data-id="${id}">Repost</button><div class="reposts">${people.join("\n")}</div></div>`;
+}
 
 const svg = (seed) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="270" height="480"><rect width="270" height="480" fill="#4b5563"/><text x="135" y="250" font-size="28" fill="#d1d5db" text-anchor="middle" font-family="sans-serif">${escapeHtml(seed)}</text></svg>`;
@@ -317,50 +425,80 @@ function refuseGuest(request, response) {
   return response.writeHead(302, { location: "/" }).end();
 }
 
-async function handleActions(request, response, path, { collections, reactions, isGuest }) {
+/** Like and Follow have an endpoint for each direction, Repost one that flips what it finds. */
+async function handleReaction(request, response, path, { likes, reposts, follows }) {
+  const like = /^\/album\/(like|unlike)\/(mk\d{6})$/.exec(path);
+  if (like) {
+    if (like[1] === "like") likes.add(like[2]);
+    else likes.delete(like[2]);
+    return json(response, 200, { status: "success", content: likes.has(like[2]) ? 1 : "" });
+  }
+  const follow = /^\/user\/(follow|unfollow)\/(\d+)$/.exec(path);
+  if (follow) {
+    const isOn = follow[1] === "follow";
+    if (isOn) follows.add(Number(follow[2]));
+    else follows.delete(Number(follow[2]));
+    return json(response, 200, { status: "success", content: followContent(isOn) });
+  }
+  if (path !== "/album/repost") return false;
+  const id = (await readBody(request)).get("id") ?? "";
+  if (!/^mk\d{6}$/.test(id)) return json(response, 200, { status: "error", msg: "No." });
+  const isOn = !reposts.delete(id);
+  if (isOn) reposts.add(id);
+  return json(response, 200, { status: "success", html: repostContent(isOn, 1), msg: "Done." });
+}
+
+async function handleSave(request, response, path, collections) {
+  const add = /^\/c\/(\w+)\/add-album$/.exec(path);
+  if (add) {
+    const target = collections.find((collection) => collection.id === add[1]);
+    const number = (await readBody(request)).get("album_id") ?? "";
+    if (!target || !/^\d+$/.test(number)) return json(response, 404, {});
+    const isAdded = !target.albums.delete(albumOf(number));
+    if (isAdded) target.albums.add(albumOf(number));
+    return json(response, 200, { status: isAdded ? "added" : "removed" });
+  }
+  const unsave = /^\/collections\/unsave\/(\d+)$/.exec(path);
+  if (unsave) {
+    const id = albumOf(unsave[1]);
+    for (const { albums } of collections) albums.delete(id);
+    return json(response, 200, { status: "success", album: id, msg: "Removed." });
+  }
+  if (path === "/collections/create-from-album") {
+    const body = await readBody(request);
+    const albums = new Set([albumOf(body.get("album_id"))]);
+    collections.push({ id: `c${101 + collections.length}`, name: body.get("name"), albums });
+    return json(response, 200, { status: "success", msg: "Created." });
+  }
+  return false;
+}
+
+async function handleActions(request, response, path, state) {
+  const { collections, isGuest } = state;
   const dialog = /^\/collections\/modal\/(save|unsave|create)\/(\w+)$/.exec(path);
   if (dialog) {
     if (isGuest) return refuseGuest(request, response);
-    return html(response, 200, DIALOGS[dialog[1]](dialog[2], collections));
+    return html(response, 200, DIALOGS[dialog[1]](dialog[2], state));
   }
+  const repost = /^\/album\/repost\/(mk\d{6})$/.exec(path);
+  if (repost) return html(response, 200, repostDialog(repost[1], state));
   if (request.method !== "POST") return false;
   if (request.headers["x-csrf-token"] !== CSRF_TOKEN) {
     return json(response, 419, { message: "CSRF token mismatch." });
   }
   if (isGuest) return refuseGuest(request, response);
-  if (/^\/a\/\w+\/(like|repost)$/.test(path)) {
-    if (!reactions.delete(path)) reactions.add(path);
-    return json(response, 200, {});
-  }
-  const add = /^\/c\/(\w+)\/add-album$/.exec(path);
-  const target = add && collections.find((collection) => collection.id === add[1]);
-  if (target) {
-    const albumId = (await readBody(request)).get("album_id") ?? "";
-    if (!target.albums.delete(albumId)) target.albums.add(albumId);
-    return json(response, 200, {});
-  }
-  const unsave = /^\/collections\/unsave\/(\w+)$/.exec(path);
-  if (unsave) {
-    for (const { albums } of collections) albums.delete(unsave[1]);
-    return json(response, 200, { status: "success", album: unsave[1], msg: "Removed." });
-  }
-  if (path === "/collections/create") {
-    const body = await readBody(request);
-    const id = `c${101 + collections.length}`;
-    collections.push({ id, name: body.get("name"), albums: new Set([body.get("album_id")]) });
-    return json(response, 200, {});
-  }
-  return false;
+  if ((await handleReaction(request, response, path, state)) !== false) return true;
+  return handleSave(request, response, path, collections);
 }
 
 function handlePage(url, response, state) {
-  const { removed, isAccepted } = state;
+  const { removed } = state;
   const path = url.pathname;
   if (path === "/" || path === "/explore" || path === "/explore/new") {
     const offset = path === "/explore/new" ? 500 : 0;
     const entries = (page) => albumsFor(offset, page);
     const options = { title: "Explore", path, kind: "explore", byline: () => "full", entries };
-    return html(response, 200, listPage(url, isAccepted, options));
+    return html(response, 200, listPage(url, state, options));
   }
   if (path === "/search") {
     const offset = url.searchParams.get("o") === "new" ? 300 : 200;
@@ -373,7 +511,7 @@ function handlePage(url, response, state) {
     return html(
       response,
       200,
-      listPage(url, isAccepted, {
+      listPage(url, state, {
         title: "Search",
         path,
         kind: "search",
@@ -404,11 +542,11 @@ function handlePage(url, response, state) {
     return html(
       response,
       200,
-      listPage(url, isAccepted, {
+      listPage(url, state, {
         title: profile[1],
         path,
         kind: "profile",
-        top: profileHead(profile[1]),
+        top: profileHead(profile[1], state),
         byline: (entry) => (isRepost(entry) ? "repost" : "none"),
         entries,
         extraClass: " user-profile",
@@ -431,8 +569,13 @@ function failureFor(url, armed) {
 }
 
 async function route(request, response, context) {
-  const { origin, collections, reactions, removed, requests, armed } = context;
+  const { origin, requests, armed } = context;
   const url = new URL(request.url ?? "/", origin);
+  const file = STATIC_FILES[url.pathname];
+  if (file) {
+    // Not logged: the specs count the pages and API calls, not the stylesheet of each page.
+    return response.writeHead(200, { "content-type": file[0] }).end(file[1]);
+  }
   requests.push(`${request.method} ${url.pathname}`);
   const fail = failureFor(url, armed);
   if (fail === "timeout") return;
@@ -459,8 +602,9 @@ async function route(request, response, context) {
   }
   const isGuest = context.isGuest || url.searchParams.get("as") === "guest";
   const isAccepted = (request.headers.cookie ?? "").includes(ACCEPTED_COOKIE);
-  const state = { collections, reactions, removed, isGuest, isAccepted };
+  const state = { ...context, isGuest, isAccepted };
   if ((await handleActions(request, response, path, state)) !== false) return;
+  if (handleAccount(url, response, state) !== false) return;
   if (handlePage(url, response, state) !== false) return;
   html(response, 404, layout({ title: "Not found", body: "<h1>404</h1>" }));
 }
@@ -472,7 +616,9 @@ export function startMockServer(port = 0) {
     const context = {
       origin: "",
       collections: COLLECTIONS.map((entry) => ({ ...entry, albums: new Set() })),
-      reactions: new Set(),
+      likes: new Set(),
+      reposts: new Set(),
+      follows: new Set(),
       removed: new Set(),
       requests: [],
       armed: [],

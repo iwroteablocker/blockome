@@ -3,7 +3,7 @@ import type { AlbumMedia, AlbumPage } from "../../erome/album-page";
 import type { AlbumCard } from "../../erome/list-page";
 import type { AlbumLoad } from "../use-album";
 import { formatTime, seekTo } from "./playback";
-import { cardOf, slidesFor } from "./slides";
+import { cardOf, hasClipsAndPhotos, slideOf, slidesFor } from "./slides";
 
 const item = (kind: AlbumMedia["kind"], name: string): AlbumMedia => ({
   kind,
@@ -18,12 +18,11 @@ const pageOf = (...media: AlbumMedia[]): AlbumPage => ({
   tags: [],
   media,
   reposters: [],
-  commenters: [],
+  comments: [],
 });
 const ready = (...media: AlbumMedia[]): AlbumLoad => ({
   status: "ready",
   album: pageOf(...media),
-  page: null,
 });
 const next: AlbumCard = {
   id: "a2",
@@ -36,31 +35,55 @@ const next: AlbumCard = {
 };
 
 const [clip, photo, other] = [item("clip", "1"), item("photo", "2"), item("clip", "3")];
-const shown = (load: AlbumLoad, following: AlbumCard | null, videosOnly: boolean) =>
-  slidesFor(load, { previous: null, following }, videosOnly).map((slide) =>
+const shown = (load: AlbumLoad, following: AlbumCard | null, withPhotos: boolean) =>
+  slidesFor(load, { previous: null, following }, withPhotos).map((slide) =>
     slide.kind === "media" ? slide.item : slide.kind,
   );
 
 describe("slides", () => {
   it.each([
-    ["only clips when only videos are wanted", ready(clip, photo, other), true, [clip, other]],
-    ["everything in page order otherwise", ready(clip, photo, other), false, [clip, photo, other]],
-    ["the photos of an album that has no clip", ready(photo), true, [photo]],
-    ["nothing but the end of an empty album", ready(), true, []],
-  ])("are %s", (_name, load, videosOnly, media) => {
-    expect(shown(load, null, videosOnly)).toEqual([...media, "end"]);
-    expect(shown(load, next, videosOnly)).toEqual([...media, "next"]);
+    ["only clips without photos", ready(clip, photo, other), false, [clip, other]],
+    ["everything in page order with them", ready(clip, photo, other), true, [clip, photo, other]],
+    ["the photos of an album that has no clip", ready(photo), false, [photo]],
+    ["nothing but the end of an empty album", ready(), false, []],
+  ])("are %s", (_name, load, withPhotos, media) => {
+    expect(shown(load, null, withPhotos)).toEqual([...media, "end"]);
+    expect(shown(load, next, withPhotos)).toEqual([...media, "next"]);
   });
 
   it("wait or explain without offering the next album, so a failure never skips on", () => {
-    expect(shown({ status: "loading" }, next, true)).toEqual(["loading"]);
-    expect(shown({ status: "failed", reason: "interstitial" }, next, true)).toEqual(["failed"]);
+    expect(shown({ status: "loading" }, next, false)).toEqual(["loading"]);
+    expect(shown({ status: "failed", reason: "interstitial" }, next, false)).toEqual(["failed"]);
   });
 
   it("lead past an album Erome has removed, if there is anything after it", () => {
     const gone: AlbumLoad = { status: "failed", reason: "gone" };
-    expect(shown(gone, next, true)).toEqual(["failed", "next"]);
-    expect(shown(gone, null, true)).toEqual(["failed"]);
+    expect(shown(gone, next, false)).toEqual(["failed", "next"]);
+    expect(shown(gone, null, false)).toEqual(["failed"]);
+  });
+
+  it.each([
+    ["a shown item", 2, 2],
+    ["a hidden photo between two clips, to the later one", 1, 2],
+    ["a hidden photo after the last clip, to that clip", 4, 2],
+  ])("finds %s", (_name, id, found) => {
+    const load = ready(clip, photo, other, photo, photo);
+    const slides = slidesFor(load, { previous: next, following: next }, false);
+    expect(slides[slideOf(slides, id)]).toMatchObject({ kind: "media", id: found });
+  });
+
+  it("finds no place while there is no media", () => {
+    const slides = slidesFor({ status: "loading" }, { previous: next, following: null }, false);
+    expect(slideOf(slides, 0)).toBe(-1);
+  });
+
+  it.each([
+    [[clip, photo], true],
+    [[clip, other], false],
+    [[photo], false],
+    [[], false],
+  ])("offers to show or hide photos only beside clips (%#)", (media, offers) => {
+    expect(hasClipsAndPhotos(media)).toBe(offers);
   });
 
   it("put the album before first in every state, so the slide on screen keeps its place", () => {
@@ -70,7 +93,7 @@ describe("slides", () => {
       ready(clip),
     ];
     for (const load of states) {
-      const [first, own] = slidesFor(load, { previous: next, following: null }, true);
+      const [first, own] = slidesFor(load, { previous: next, following: null }, false);
       expect(first).toEqual({ kind: "previous", card: next });
       expect(own?.kind).toBe(load.status === "ready" ? "media" : load.status);
     }

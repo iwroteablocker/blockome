@@ -1,6 +1,5 @@
 /** Everything drawn over the picture: the top row, the caption, the rail and the clip line. */
 
-import { CaptureButton } from "../../dev/CaptureSheet";
 import { queueOf, settingsOf } from "../../domain/ops";
 import { isAutoplaying } from "../../domain/schema";
 import type { FitMode } from "../../domain/schema";
@@ -10,6 +9,7 @@ import { IconButton, RailButton } from "../../ui/primitives";
 import { toggleAutoplay } from "../actions";
 import { counted } from "../album-view";
 import type { AlbumView } from "../album-view";
+import { FullscreenButton } from "../FullscreenButton";
 import type { Shell } from "../shell";
 import type { Sound } from "./use-sound";
 
@@ -34,23 +34,39 @@ function AutoplayPill({ shell }: { shell: Shell }) {
   );
 }
 
+/** The photos among an album's clips, left out or put back for as long as the reel is open. */
+function PhotosPill({ isOn, onPress }: { isOn: boolean; onPress: () => void }) {
+  return (
+    <button type="button" class="bo-reel-pill" aria-pressed={isOn} onClick={onPress}>
+      <span>
+        <Icon name="photo" size={15} />
+        Photos
+      </span>
+    </button>
+  );
+}
+
 /** `fit` is missing where there is no picture to place. */
 export function ReelTop(props: {
   shell: Shell;
   fit: FitMode | null;
   /** Whether a clip is on screen, which alone can end. */
   isClip: boolean;
+  /** Whether photos show among the clips, `null` where the album does not have both. */
+  photos: boolean | null;
+  onPhotos: () => void;
   onFit: () => void;
-  onCapture: () => void;
 }) {
   const { shell, fit } = props;
   return (
     <div class="bo-reel-top">
       <div>
         <IconButton icon="chevronDown" label="Leave the reel" onMedia onPress={shell.leaveAlbum} />
+        <FullscreenButton onMedia />
       </div>
       <div>
         {props.isClip && <AutoplayPill shell={shell} />}
+        {props.photos !== null && <PhotosPill isOn={props.photos} onPress={props.onPhotos} />}
         {fit && (
           <button
             type="button"
@@ -73,7 +89,6 @@ export function ReelTop(props: {
           onMedia
           onPress={shell.showRaw}
         />
-        {__DEV__ && <CaptureButton onMedia onPress={props.onCapture} />}
       </div>
     </div>
   );
@@ -150,7 +165,7 @@ export function Rail({ shell, view, sound }: ViewProps & { sound: Sound }) {
       </RailButton>
       <RailButton
         label="Activity"
-        name="Activity: creator, tags, reposters and commenters"
+        name="Activity: creator, tags, reposters and comments"
         onPress={() => shell.openSheet({ type: "activity" })}
       >
         <Icon name="people" />

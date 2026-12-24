@@ -6,7 +6,7 @@ import { DEVICE_COLLECTION } from "../../domain/library";
 import { tagShelf } from "../../domain/library-query";
 import { libraryOf } from "../../domain/ops";
 import type { LocalCollection } from "../../domain/schema";
-import type { Reaction, Reactions } from "../../erome/reactions";
+import type { Reaction } from "../../erome/reactions";
 import type { IconName } from "../../ui/icon";
 import { Button, CheckRow, Chip, SectionHeader, TextButton, ToggleTile } from "../../ui/primitives";
 import { Sheet } from "../../ui/sheet";
@@ -14,7 +14,8 @@ import { toggleAlbumTag } from "../actions";
 import type { AlbumView } from "../album-view";
 import { sheetSize } from "../shell";
 import type { Shell } from "../shell";
-import { FAILURE_REASONS, useReactions, useSave } from "./use-save";
+import { useReactions } from "./use-reactions";
+import { FAILURE_REASONS, useSave } from "./use-save";
 import type { Link } from "./use-save";
 
 const NAME_MAX_LENGTH = 40;
@@ -24,12 +25,12 @@ const TILES: { reaction: Reaction; icon: IconName; off: string; on: string; deta
   { reaction: "repost", icon: "repost", off: "Repost", on: "Reposted", detail: "On your profile" },
 ];
 
-function ReactionTiles(props: { shell: Shell; albumId: string; shown: Reactions | null }) {
-  const { reactions, busy, toggle } = useReactions(props.shell, props.albumId, props.shown);
+function ReactionTiles({ shell, view }: { shell: Shell; view: AlbumView }) {
+  const { reactions, busy, toggle } = useReactions(shell, view);
   return (
     <div class="bo-tile-pair">
       {TILES.map(({ reaction, icon, off, on, detail }) => {
-        const isOn = reactions?.[reaction] ?? false;
+        const isOn = reactions[reaction];
         return (
           <ToggleTile
             key={reaction}
@@ -158,9 +159,7 @@ function Tags({ shell, view }: { shell: Shell; view: AlbumView }) {
   );
 }
 
-/** `reactions` is what the album's own page said, `null` where only its card is known. */
-export function SaveSheet(props: { shell: Shell; view: AlbumView; reactions: Reactions | null }) {
-  const { shell, view } = props;
+export function SaveSheet({ shell, view }: { shell: Shell; view: AlbumView }) {
   const { id, title, cover } = view.card;
   return (
     <Sheet
@@ -178,7 +177,7 @@ export function SaveSheet(props: { shell: Shell; view: AlbumView; reactions: Rea
         </Button>
       }
     >
-      <ReactionTiles shell={shell} albumId={id} shown={props.reactions} />
+      <ReactionTiles shell={shell} view={view} />
       <Collections shell={shell} view={view} />
       <Tags shell={shell} view={view} />
     </Sheet>

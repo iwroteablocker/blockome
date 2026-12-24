@@ -45,6 +45,9 @@ export function AlbumGrid(props: {
             isQueued={view.isQueued}
             isOpened={marks.opened && view.isOpened}
             isSeen={marks.seen && view.isSeen}
+            isLiked={view.isLiked}
+            isReposted={view.isReposted}
+            isSaved={view.isSaved}
             onPlay={() => shell.openAlbum(card.id)}
             onDetails={openSheet}
             onFilter={openSheet}

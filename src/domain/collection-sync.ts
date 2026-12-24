@@ -1,6 +1,7 @@
-/** The local mirror of Erome's collections: what the user wants, and what Erome has confirmed. */
+/** The local mirror of the user's Erome account: collections with changes under way, likes, reposts. */
 
 import type { SaveDialog } from "../erome/collections";
+import type { Reactions } from "../erome/reactions";
 import { sameMeta } from "./queue";
 import { normalizeText } from "./rules";
 import type { AlbumMeta, Library, LocalCollection } from "./schema";
@@ -19,8 +20,11 @@ export type CollectionWant = {
   at?: number;
 };
 
-/** `waiting` covers a collection Erome does not have, and one with unconfirmed changes. */
-export type CollectionState = "synced" | "waiting" | "preserved";
+/**
+ * `waiting` covers a collection Erome has yet to get, and one with unconfirmed changes; `device`
+ * one that stays on this phone.
+ */
+export type CollectionState = "synced" | "waiting" | "device" | "preserved";
 
 /** One change Erome has yet to hear about. */
 export type Unsynced = { collection: LocalCollection; albumId: string; isWanted: boolean };
@@ -37,18 +41,38 @@ export function isGone(library: Library, albumId: string): boolean {
   return library.albumMeta[albumId]?.goneAt !== undefined;
 }
 
-/** True for an album the user saved or tagged, the only ones whose details are kept. */
+/** True for an album the user saved, tagged, liked or reposted: those whose details are kept. */
 export function isKept(library: Library, albumId: string): boolean {
-  return isSaved(library, albumId) || albumId in library.albumTags;
+  return (
+    isSaved(library, albumId) ||
+    albumId in library.albumTags ||
+    library.liked.includes(albumId) ||
+    library.reposted.includes(albumId)
+  );
 }
 
-export function isSaved(library: Library, albumId: string): boolean {
+function isSaved(library: Library, albumId: string): boolean {
   return library.collections.some((entry) => entry.albums.includes(albumId));
 }
 
 /** By its own id or by the id of the Erome collection it mirrors. */
 export function findCollection(library: Library, id: string): LocalCollection | undefined {
   return library.collections.find((entry) => entry.eromeId === id || entry.id === id);
+}
+
+export function isDeviceOnly(collection: LocalCollection | undefined): boolean {
+  return collection?.scope === "device";
+}
+
+/**
+ * For a library from before collections could stay on the phone: those Erome does not have were
+ * made without the user being asked, so none goes there until the user sends it.
+ */
+export function keepOnDevice(library: Library): Library {
+  const collections = library.collections.map((entry) =>
+    entry.eromeId === undefined ? { ...entry, scope: "device" as const } : entry,
+  );
+  return { ...library, collections };
 }
 
 export function wantAlbum(library: Library, op: CollectionWant): LibraryChange {
@@ -90,15 +114,26 @@ function settle(collection: LocalCollection, albumId: string, isHeld: boolean): 
   return { ...collection, albums };
 }
 
-/** Erome no longer offers it, or another account is logged in: it lives on here alone. */
-function unlink({ id, name, albums, createdAt }: LocalCollection): LocalCollection {
-  return { id, name, albums, createdAt };
+/** The id a collection gets here when Erome's came first. */
+const mirrorId = (eromeId: string) => `erome-${eromeId}`;
+
+/**
+ * Ties a collection to its Erome twin. One found by name brings albums Erome has yet to hear
+ * about; one that carries the twin's own id got its albums from there.
+ */
+function link(collection: LocalCollection, eromeId: string, name: string): LocalCollection {
+  if (collection.eromeId !== undefined) return { ...collection, name };
+  const isMirror = collection.id === mirrorId(eromeId);
+  const linked: LocalCollection = { ...collection, name, eromeId };
+  delete linked.scope;
+  return withPending(linked, isMirror ? [] : [...collection.albums]);
 }
 
 /**
- * Brings the mirror up to date with a Save dialog, which names every Erome collection but says
- * only for one album where it is saved. A collection made here meets its Erome twin by name.
- * Returns `null` when nothing changed.
+ * Brings the mirror up to date with a Save dialog, which says only for one album where it is
+ * saved. A collection made here meets its Erome twin by name, unless it is to stay on the phone.
+ * One the dialog leaves out stays as it is: it may be gone from Erome, but another account or a
+ * page that changed looks the same. Returns `null` when nothing changed.
  */
 export function mirrorDialog(
   library: Library,
@@ -106,28 +141,39 @@ export function mirrorDialog(
   dialog: SaveDialog,
   now: number,
 ): Library | null {
-  const offered = new Set(dialog.collections.map(({ id }) => id));
-  const collections = library.collections.map((entry) =>
-    entry.eromeId === undefined || offered.has(entry.eromeId) ? entry : unlink(entry),
-  );
+  const collections = [...library.collections];
   for (const { id: eromeId, name } of dialog.collections) {
-    const id = `erome-${eromeId}`;
+    const id = mirrorId(eromeId);
     const isTwin = (entry: LocalCollection) =>
       entry.eromeId === undefined &&
-      (entry.id === id || normalizeText(entry.name) === normalizeText(name));
+      (entry.id === id ||
+        (!isDeviceOnly(entry) && normalizeText(entry.name) === normalizeText(name)));
     let at = collections.findIndex((entry) => entry.eromeId === eromeId);
     if (at < 0) at = collections.findIndex(isTwin);
     const known = collections[at] ?? { id, name, albums: [], createdAt: now };
-    const linked =
-      known.eromeId === undefined
-        ? withPending({ ...known, name, eromeId }, [...known.albums])
-        : { ...known, name };
-    const settled = settle(linked, albumId, dialog.savedIn.includes(eromeId));
+    const settled = settle(link(known, eromeId, name), albumId, dialog.savedIn.includes(eromeId));
     if (at < 0) collections.push(settled);
     else collections[at] = settled;
   }
   if (JSON.stringify(collections) === JSON.stringify(library.collections)) return null;
   return { ...library, collections };
+}
+
+function withMember(items: string[], item: string, isMember: boolean | undefined): string[] {
+  if (isMember === undefined || items.includes(item) === isMember) return items;
+  return isMember ? [...items, item] : without(items, item);
+}
+
+/** Follows what Erome shows of one album; a reaction it says nothing about stays as it was. */
+export function mirrorReactions(
+  library: Library,
+  albumId: string,
+  { like, repost }: Reactions,
+): Library | null {
+  const liked = withMember(library.liked, albumId, like);
+  const reposted = withMember(library.reposted, albumId, repost);
+  if (liked === library.liked && reposted === library.reposted) return null;
+  return { ...library, liked, reposted };
 }
 
 function metaChange(library: Library, albumId: string, next: AlbumMeta): LibraryChange {
@@ -165,6 +211,7 @@ export function markGone(library: Library, albumId: string, now: number): Librar
 
 /** Changes of one collection Erome has yet to hear about. A removed album has nothing to sync. */
 export function unsyncedAlbums(library: Library, collection: LocalCollection): string[] {
+  if (isDeviceOnly(collection)) return [];
   const waiting = collection.eromeId === undefined ? collection.albums : (collection.pending ?? []);
   return waiting.filter((albumId) => !isGone(library, albumId));
 }
@@ -182,6 +229,7 @@ export function allUnsynced(library: Library): Unsynced[] {
 export function collectionState(library: Library, collection: LocalCollection): CollectionState {
   const { albums, eromeId } = collection;
   if (albums.length > 0 && albums.every((albumId) => isGone(library, albumId))) return "preserved";
+  if (isDeviceOnly(collection)) return "device";
   return eromeId === undefined || unsyncedAlbums(library, collection).length > 0
     ? "waiting"
     : "synced";

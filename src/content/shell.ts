@@ -1,7 +1,6 @@
 /** What every part of the shell gets: the stored state, how to draw it, and what taps can do. */
 
 import type { StorageState } from "../domain/ops";
-import type { Reactions } from "../erome/reactions";
 import type { EromeRoute } from "../erome/routes";
 import type { Action } from "./actions";
 import type { Labels } from "./labels";
@@ -10,8 +9,7 @@ export type QueueTab = "albums" | "profiles" | "history";
 
 /**
  * `activity` and `save` belong to an album on screen; `kept` shows what is left of one Erome has
- * removed. `capture` exists in dev builds only; its `page` is the fetched page behind the reel,
- * and without one the document itself is captured.
+ * removed.
  */
 export type SheetState =
   | { type: "album"; albumId: string }
@@ -21,8 +19,7 @@ export type SheetState =
   | { type: "activity" }
   | { type: "queue"; tab?: QueueTab }
   | { type: "import" }
-  | { type: "backup" }
-  | { type: "capture"; page: Document | null };
+  | { type: "backup" };
 
 /** A screen of the Library, over the list the browser loaded. */
 export type Place =
@@ -41,9 +38,6 @@ export type Shell = {
   isFromQueue: boolean;
   /** The Library screen that is open, also while the reel covers it. */
   place: Place | null;
-  /** Likes and reposts Erome confirmed since this page loaded, by album. */
-  reactions: Readonly<Record<string, Reactions>>;
-  learnReactions(albumId: string, reactions: Reactions): void;
   run(action: Action): void;
   notify(text: string, undo?: Undo | null): void;
   /** Opens the reel on an album, or moves the open reel on to it. */

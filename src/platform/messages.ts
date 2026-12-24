@@ -6,6 +6,7 @@ import type { Op } from "../domain/ops";
 import type { Placement } from "../domain/queue";
 import type { AlbumMeta } from "../domain/schema";
 import type { SaveDialog } from "../erome/collections";
+import type { Creator, FollowResult } from "../erome/follow";
 import type { Reaction, ReactResult } from "../erome/reactions";
 import type { EromeResult, FailureKind } from "../erome/request";
 
@@ -68,6 +69,15 @@ export type ReactRequest = {
   reaction: Reaction;
   isOn: boolean;
   csrfToken: string;
+  meta?: AlbumMeta;
+};
+/** `isStarred` is what becomes of the creator's star once Erome has confirmed. */
+export type FollowRequest = {
+  type: "bo:follow";
+  creator: Creator;
+  isFollowing: boolean;
+  isStarred: boolean;
+  csrfToken: string;
 };
 export type AdminTab = "rules" | "settings" | "backup";
 export type OpenAdminRequest = { type: "bo:openAdmin"; tab: AdminTab };
@@ -84,6 +94,7 @@ export type BackgroundRequest =
   | SaveCreateRequest
   | SaveSendRequest
   | ReactRequest
+  | FollowRequest
   | OpenAdminRequest;
 
 /**
@@ -130,6 +141,7 @@ export type ResponseValue = {
   "bo:saveCreate": SaveOutcome;
   "bo:saveSend": SendResult;
   "bo:react": ReactResult;
+  "bo:follow": FollowResult;
   "bo:openAdmin": true;
 };
 
@@ -147,6 +159,7 @@ const REQUEST_TYPES = new Set<unknown>([
   "bo:saveCreate",
   "bo:saveSend",
   "bo:react",
+  "bo:follow",
   "bo:openAdmin",
 ] satisfies BackgroundRequest["type"][]);
 
@@ -222,6 +235,11 @@ export function sendNextSave(csrfToken: string): Promise<SendResult> {
 /** Likes or reposts an album on Erome, or takes that back. */
 export function react(options: Omit<ReactRequest, "type">): Promise<ReactResult> {
   return send({ type: "bo:react", ...options });
+}
+
+/** Follows a creator on Erome or stops following them, and keeps their star in step. */
+export function followCreator(options: Omit<FollowRequest, "type">): Promise<FollowResult> {
+  return send({ type: "bo:follow", ...options });
 }
 
 /** Opens the add-on's own page in a new tab. */

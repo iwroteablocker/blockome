@@ -1,6 +1,6 @@
 /** Library ops: local collections, album tags, starred creators, pinned tags, album metadata. */
 
-import { markGone, rememberAlbum, wantAlbum } from "./collection-sync";
+import { isDeviceOnly, markGone, rememberAlbum, wantAlbum } from "./collection-sync";
 import type { CollectionWant } from "./collection-sync";
 import { sameMeta } from "./queue";
 import type { MetaEntry, PlacedRow } from "./queue";
@@ -28,6 +28,8 @@ export type LibraryOp =
   /** `ifEmpty` undoes a creation without taking along albums saved to it since. */
   | { type: "deleteCollection"; id: string; ifEmpty?: true }
   | { type: "restoreCollection"; placed: PlacedRow<LocalCollection> }
+  /** Keeps a collection Erome does not have on the phone, or lets it go there. */
+  | { type: "scopeCollection"; id: string; isDeviceOnly: boolean }
   | { type: "libraryAdd"; list: LibraryList; items: string[] }
   | { type: "libraryRemove"; list: LibraryList; items: string[] }
   | { type: "libraryRestore"; list: LibraryList; items: PlacedRow<string>[] }
@@ -166,6 +168,22 @@ function deleteCollection(library: Library, id: string, ifEmpty: boolean): Libra
   };
 }
 
+function scopeCollection(library: Library, id: string, shouldStay: boolean): LibraryChange {
+  const current = library.collections.find((entry) => entry.id === id);
+  if (!current || current.eromeId !== undefined || isDeviceOnly(current) === shouldStay) {
+    return null;
+  }
+  const next: LocalCollection = { ...current, scope: "device" };
+  if (!shouldStay) delete next.scope;
+  return {
+    library: {
+      ...library,
+      collections: library.collections.map((entry) => (entry === current ? next : entry)),
+    },
+    inverse: { type: "scopeCollection", id, isDeviceOnly: !shouldStay },
+  };
+}
+
 function setMeta(library: Library, entries: readonly MetaEntry[]): LibraryChange {
   const albumMeta = { ...library.albumMeta };
   const previous: MetaEntry[] = [];
@@ -194,6 +212,8 @@ export function applyLibraryOp(library: Library, op: LibraryOp, now: number): Li
       return deleteCollection(library, op.id, op.ifEmpty ?? false);
     case "restoreCollection":
       return restoreCollection(library, op.placed);
+    case "scopeCollection":
+      return scopeCollection(library, op.id, op.isDeviceOnly);
     case "libraryAdd":
       return addItems(library, op.list, op.items);
     case "libraryRemove":

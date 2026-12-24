@@ -1,5 +1,6 @@
 /** Edge-to-edge grid tile with its three fixed targets: play, card actions and Next Up. */
 import { Icon } from "./icon";
+import type { IconName } from "./icon";
 import { useHold } from "./use-hold";
 
 export type CardStatus =
@@ -11,23 +12,38 @@ export type CardStatus =
   /** Erome answers 410; the title, creator and tags come from the local copy. */
   | { state: "preserved" };
 
+/** What the user did with an album beyond opening it. Only what is true is drawn. */
+type Keeps = { isLiked: boolean; isReposted: boolean; isSaved: boolean };
+
+function keptAs({ isLiked, isReposted, isSaved }: Keeps): { icon: IconName; word: string }[] {
+  return [
+    ...(isLiked ? [{ icon: "heart", word: "liked" } as const] : []),
+    ...(isReposted ? [{ icon: "repost", word: "reposted" } as const] : []),
+    ...(isSaved ? [{ icon: "bookmark", word: "in a collection" } as const] : []),
+  ];
+}
+
 /** Tap plays, hold opens the album sheet, the dots open it on Block / Filter, the corner queues. */
-export function MediaCard(props: {
-  cover: string;
-  title: string;
-  creator: string;
-  detail: string;
-  status: CardStatus;
-  isQueued: boolean;
-  isOpened: boolean;
-  isSeen: boolean;
-  onPlay: () => void;
-  onDetails: () => void;
-  onFilter: () => void;
-  onQueue: () => void;
-  onCreator: () => void;
-}) {
+export function MediaCard(
+  props: Keeps & {
+    cover: string;
+    title: string;
+    creator: string;
+    detail: string;
+    status: CardStatus;
+    isQueued: boolean;
+    isOpened: boolean;
+    isSeen: boolean;
+    onPlay: () => void;
+    onDetails: () => void;
+    onFilter: () => void;
+    onQueue: () => void;
+    onCreator: () => void;
+  },
+) {
   const { status } = props;
+  const keeps = keptAs(props);
+  const name = [props.title, ...keeps.map(({ word }) => word)].join(", ");
   const hold = useHold(props.onDetails);
   const isPreserved = status.state === "preserved";
   const visit = props.isOpened ? " is-opened" : props.isSeen ? " is-seen" : "";
@@ -36,7 +52,7 @@ export function MediaCard(props: {
       <button
         type="button"
         class="bo-card-media"
-        aria-label={isPreserved ? `Details of ${props.title}` : `Play ${props.title}`}
+        aria-label={`${isPreserved ? "Details of" : "Play"} ${name}`}
         {...hold}
         onClick={isPreserved ? props.onDetails : props.onPlay}
       >
@@ -46,10 +62,20 @@ export function MediaCard(props: {
           <img src={props.cover} alt="" loading="lazy" draggable={false} />
         )}
       </button>
-      <span class="bo-card-detail">
-        {props.isOpened && <Icon name="check" size={12} />}
-        {isPreserved ? "Preserved" : props.detail}
-      </span>
+      <span class="bo-card-detail">{isPreserved ? "Preserved" : props.detail}</span>
+      {props.isOpened && (
+        <span class="bo-card-opened">
+          <Icon name="check" size={12} />
+          Opened
+        </span>
+      )}
+      {keeps.length > 0 && (
+        <span class="bo-card-keeps">
+          {keeps.map(({ icon }) => (
+            <Icon key={icon} name={icon} size={13} isFilled={icon !== "repost"} />
+          ))}
+        </span>
+      )}
       <button
         type="button"
         class="bo-card-more"

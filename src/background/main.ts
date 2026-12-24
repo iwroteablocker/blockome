@@ -4,6 +4,7 @@ import { EROME_TIMEOUT_MS } from "../config/tunables";
 import { settingsOf } from "../domain/ops";
 import { KEYS } from "../domain/schema";
 import { createCollectionsClient } from "../erome/collections";
+import { createFollowClient } from "../erome/follow";
 import { eromeOriginFor } from "../erome/links";
 import { createReactionsClient } from "../erome/reactions";
 import type { RequestDeps } from "../erome/request";
@@ -71,6 +72,8 @@ function handle(request: BackgroundRequest, sender: browser.runtime.MessageSende
       return saver.sendNext(clientFor(sender), request);
     case "bo:react":
       return saver.react(createReactionsClient(requestDeps(sender)), request);
+    case "bo:follow":
+      return saver.follow(createFollowClient(requestDeps(sender)), request);
     case "bo:openAdmin":
       return openAdmin(request.tab);
   }

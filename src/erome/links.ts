@@ -13,11 +13,15 @@ export const TAB_PATTERNS: string[] = __DEV__
   ? [EROME_TAB_PATTERN, MOCK_TAB_PATTERN]
   : [EROME_TAB_PATTERN];
 
-/** Single-segment paths that are site pages rather than profiles. */
+/**
+ * Single-segment paths that are site pages rather than profiles, and the first segments Erome's
+ * own pages live under. `/collections` is not one: it is the profile of a user of that name.
+ */
 export const SITE_PAGES: ReadonlySet<string> = new Set([
   "a",
+  "album",
   "c",
-  "collections",
+  "chat",
   "contact",
   "dmca",
   "explore",
@@ -26,12 +30,16 @@ export const SITE_PAGES: ReadonlySet<string> = new Set([
   "logout",
   "messages",
   "notifications",
+  "o",
   "privacy",
   "register",
+  "s",
   "search",
   "settings",
   "terms",
   "upload",
+  "user",
+  "version",
 ]);
 
 const ALBUM_PATH = /^\/a\/([A-Za-z0-9]+)\/?$/;

@@ -61,6 +61,10 @@ describe("routes", () => {
     ["/login", null],
     ["/explore/trending", null],
     ["/user/upload", null],
+    ["/user", null],
+    ["/c/AbCdEf1234", null],
+    ["/chat/messages", null],
+    ["/collections", { kind: "profile", name: "collections", tab: "all" }],
   ])("reads %s", (path, route) => {
     expect(parseEromeRoute(`${SITE}${path}`)).toEqual(route);
   });
@@ -119,6 +123,7 @@ describe("list pages", () => {
       cards: [],
       nextUrl: null,
       profileAvatar: null,
+      follow: null,
     });
   });
 
@@ -143,6 +148,7 @@ describe("list pages", () => {
         ],
         nextUrl: null,
         profileAvatar: null,
+        follow: null,
       },
     });
   });
@@ -206,10 +212,32 @@ describe("album pages", () => {
     ]);
   });
 
-  it("names each commenter once, and nobody a comment only mentions", async () => {
+  it("reads every comment in page order, its words and who wrote it", async () => {
     const entry = album(2);
-    expect(names((await readAlbum(entry.id)).commenters)).toEqual(entry.commenters);
-    expect((await readAlbum("mk000005")).commenters).toEqual([]);
+    const [first, second] = entry.commenters;
+    const { comments } = await readAlbum(entry.id);
+    expect(comments.map(({ id, author }) => [id, author?.name])).toEqual([
+      ["comment_1", first],
+      ["comment_2", second],
+      ["comment_3", first],
+    ]);
+    expect(comments[0]?.author?.avatar).toBe(`${mock.origin}/thumb/${first}.svg`);
+    expect(comments[0]?.text).toBe(
+      "Words for somebody.\nThe second line is about the light on the harbor, and it runs long enough to wrap on a phone.",
+    );
+    expect(comments[1]?.text).toBe("Short and kind.");
+    expect((await readAlbum("mk000005")).comments).toEqual([]);
+  });
+
+  it("breaks a comment's lines only where the page does, and keeps one nobody signed", () => {
+    const { comments } = parseAlbum(`<h1 class="album-title-page">T</h1>
+      <div class="list-comment"><div id="comment_7"><div class="comment-content">
+        <span class="comment-text">
+          one
+          <a href="/creator-09">two</a><br><br><br>
+          <b>three<br>four</b>
+        </span></div></div></div>`);
+    expect(comments).toEqual([{ id: "comment_7", author: null, text: "one two\n\nthree\nfour" }]);
   });
 
   it("names reposters while logged in, and does without them otherwise", async () => {
@@ -237,8 +265,13 @@ describe("album pages", () => {
       tags: [],
       media: [{ kind: "photo", url: `${SITE}/p.jpg`, poster: null, shape: "landscape" }],
       reposters: [],
-      commenters: [],
+      comments: [],
     });
+  });
+
+  it("reads what the visitor did to the album, and nothing for a guest", async () => {
+    expect((await readAlbum("mk000003")).reactions).toEqual({ like: false, repost: false });
+    expect(await readAlbum("mk000003", "?as=guest")).not.toHaveProperty("reactions");
   });
 
   it("tells a removed album, the wait page and an unknown page apart", async () => {

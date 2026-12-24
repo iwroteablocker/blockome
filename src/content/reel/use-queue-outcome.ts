@@ -47,6 +47,9 @@ export function useQueueOutcome(options: {
   clip: number;
   item: AlbumMedia | null;
   video: HTMLVideoElement | null;
+  /** An album leaves once: coming back to it must not undo the user queueing it again. */
+  hasLeftQueue: boolean;
+  onLeftQueue: () => void;
 }): void {
   const { shell, load, clip, item, video } = options;
   const { albumId, isFromQueue } = shell;
@@ -54,13 +57,17 @@ export function useQueueOutcome(options: {
   const isPhoto = item?.kind === "photo";
 
   useEffect(() => {
-    const op = isFromQueue && albumId !== null && leaveOp(albumId, load);
-    if (op) record(op);
+    if (!isFromQueue || albumId === null || options.hasLeftQueue) return;
+    const op = leaveOp(albumId, load);
+    if (!op) return;
+    record(op);
+    options.onLeftQueue();
   }, [isFromQueue, load]);
 
+  // Only another item on screen counts: photos put back before this one move its place.
   useEffect(() => {
     if (clip > 0 && item) setPlayed(true);
-  }, [clip, item]);
+  }, [item]);
 
   useEffect(() => {
     if (!video) return undefined;

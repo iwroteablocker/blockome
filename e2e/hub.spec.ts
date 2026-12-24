@@ -48,6 +48,8 @@ const libraryOf = (): Library => ({
     ...[1, 2, 3, 5].map(metaOf).reduce((all, one) => ({ ...all, ...one }), {}),
     [album(9).id]: { title: "x", creator: "creator-10", videos: 1, images: 0, goneAt: 5 },
   },
+  liked: [],
+  reposted: [],
 });
 const stored = async () => (await session.stored<Library>("bo:lib")) as Library;
 const queue = async () => (await session.stored<Queue>("bo:queue")) as Queue;
@@ -322,6 +324,25 @@ describe("the Library", () => {
     await section("Collections").waitFor();
     await undo(session.page);
     await expect.poll(async () => (await stored()).collections.length).toBe(3);
+  });
+});
+
+describe("a collection that stays on the phone", () => {
+  it("says so, and goes to Erome only when the user sends it", async () => {
+    const [mirror, own] = libraryOf().collections;
+    const kept = { ...own, scope: "device" };
+    await session.seed({ "bo:lib": { ...libraryOf(), collections: [mirror, kept] } });
+    await openLibrary();
+    await openCollection("Evenings");
+    await top().getByText("Only on this phone").waitFor();
+    await session.screenshot("collection-phone-390.png");
+    const start = session.mock.requests.length;
+    await top().getByRole("button", { name: "Send to Erome" }).click();
+    await session.page.getByText("Everything is on Erome").waitFor();
+    await top().getByText("Synced + backed up locally").waitFor();
+    expect(await top().getByRole("button", { name: "Send to Erome" }).count()).toBe(0);
+    const posts = session.mock.requests.slice(start).filter((line) => line.startsWith("POST"));
+    expect(posts).toEqual(["POST /collections/create-from-album"]);
   });
 });
 

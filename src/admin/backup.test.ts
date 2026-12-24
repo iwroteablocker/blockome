@@ -39,11 +39,16 @@ describe("v1 backup", () => {
 
   it("round-trips local collections, tags, stars and album metadata, minus malformed entries", () => {
     const library = {
-      collections: [{ id: "local", name: "Local", albums: ["mk000001"], createdAt: 7 }],
+      collections: [
+        { id: "local", name: "Local", albums: ["mk000001"], createdAt: 7 },
+        { id: "phone", name: "Phone", albums: ["mk000001"], createdAt: 8, scope: "device" },
+      ],
       albumTags: { mk000001: ["meadow"] },
       starredCreators: ["creator-03"],
       pinnedTags: ["orbit"],
       albumMeta: { mk000001: { title: "Album 001", creator: "creator-03", videos: 1, images: 2 } },
+      liked: ["mK000001", "mk000001"],
+      reposted: ["mk000002"],
     };
     const backup = buildBackup({ [KEYS.library]: library }, NOW);
     const read = (file: object) => {
@@ -82,6 +87,8 @@ describe("v1 backup", () => {
           goneAt: 5,
         },
       },
+      liked: [],
+      reposted: [],
     };
     const settings = settingsOf({
       [KEYS.settings]: { nextUp: { random: true, catchBackgroundTabs: false, skipOpened: false } },
@@ -89,6 +96,18 @@ describe("v1 backup", () => {
     const state = { [KEYS.library]: library, [KEYS.settings]: settings };
     const restore = parseBackup(JSON.stringify(buildBackup(state, NOW)), NOW);
     expect(restore).toMatchObject({ library, settings });
+  });
+
+  it("keeps the phone's own collections of an older file off Erome until the user sends them", () => {
+    const collections = [
+      { id: "own", name: "Own", albums: ["mk1"], createdAt: 1 },
+      { id: "erome-c1", eromeId: "c1", name: "One", albums: ["mk1"], createdAt: 2 },
+    ];
+    const library = { collections, albumTags: {}, starredCreators: [], pinnedTags: [] };
+    const restore = parseBackup(JSON.stringify({ format: "block-ome-backup", library }), NOW);
+    expect(restore).toMatchObject({
+      library: { collections: [{ ...collections[0], scope: "device" }, collections[1]] },
+    });
   });
 
   it("normalises the names and tags of a hand-edited library, and drops blank ones", () => {

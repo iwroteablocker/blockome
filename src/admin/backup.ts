@@ -2,6 +2,7 @@
 
 import { SCHEMA_VERSION } from "../config/tunables";
 import { migrateV8 } from "../background/migrate-v8";
+import { keepOnDevice } from "../domain/collection-sync";
 import type { MarkRecord } from "../domain/marks";
 import { libraryOf, rulesOf, settingsOf } from "../domain/ops";
 import type { Op, StorageState } from "../domain/ops";
@@ -176,19 +177,23 @@ function sanitizeLibrary(value: unknown): Library {
       createdAt: typeof entry.createdAt === "number" ? entry.createdAt : 0,
       ...(typeof entry.eromeId === "string" ? { eromeId: entry.eromeId } : {}),
       ...(Array.isArray(entry.pending) ? { pending: stringList(entry.pending) } : {}),
+      ...(entry.scope === "device" ? { scope: "device" as const } : {}),
     }));
   const albumTags = Object.fromEntries(
     Object.entries(asLoose(source.albumTags))
       .map(([albumId, tags]) => [albumId, normalizedList(tags)] as const)
       .filter(([, tags]) => tags.length > 0),
   );
-  return {
+  const library: Library = {
     collections,
     albumTags,
     starredCreators: normalizedList(source.starredCreators),
     pinnedTags: normalizedList(source.pinnedTags),
     albumMeta: sanitizeAlbumMeta(source.albumMeta),
+    liked: [...new Set(stringList(source.liked))],
+    reposted: [...new Set(stringList(source.reposted))],
   };
+  return source.liked === undefined ? keepOnDevice(library) : library;
 }
 
 function sanitizeMarks(value: unknown): MarkRecord[] {

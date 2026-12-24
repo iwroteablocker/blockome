@@ -22,6 +22,8 @@ const VIEW: LibraryView = {
     albumTags: { mk1: ["meadow"], mk5: ["meadow", "orbit"] },
     starredCreators: ["creator-01"],
     pinnedTags: [],
+    liked: [],
+    reposted: [],
     albumMeta: {
       mk1: meta("Creator-01", 2),
       mk2: meta("creator-02", 0),

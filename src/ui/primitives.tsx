@@ -75,14 +75,20 @@ export function ToggleTile(
   );
 }
 
-/** Filter, tag and toggle pill: 34 px drawn, 44 px touchable. */
+/** Filter, tag and toggle pill: 34 px drawn, 44 px touchable. `isSolid` fills it while on. */
 export function Chip(
-  props: Press & { children: ComponentChildren; isOn?: boolean; icon?: IconName; label?: string },
+  props: Press & {
+    children: ComponentChildren;
+    isOn?: boolean;
+    isSolid?: boolean;
+    icon?: IconName;
+    label?: string;
+  },
 ) {
   return (
     <button
       type="button"
-      class="bo-chip"
+      class={`bo-chip${props.isSolid ? " is-solid" : ""}`}
       aria-pressed={props.isOn ?? false}
       aria-label={props.label}
       onClick={props.onPress}
@@ -131,18 +137,24 @@ export function RuleChip(
   );
 }
 
-/** How many albums the rules hide in the list on screen, and the way into Rules. */
-export function FilterPill(props: Press & { hiddenCount: number }) {
+/**
+ * How many albums the rules hide in the list on screen, and the way into Rules. `isOff` says the
+ * page shows them all the same, which stays in sight when the filters have scrolled away.
+ */
+export function FilterPill(props: Press & { hiddenCount: number; isOff: boolean }) {
+  const hidden = props.hiddenCount > 0 ? `${props.hiddenCount} hidden · Rules` : "Rules";
   return (
     <button
       type="button"
-      class="bo-filter-pill"
-      aria-label={`Rules, ${props.hiddenCount} albums hidden here`}
+      class={`bo-filter-pill${props.isOff ? " is-off" : ""}`}
+      aria-label={
+        props.isOff ? "Rules, off on this page" : `Rules, ${props.hiddenCount} albums hidden here`
+      }
       onClick={props.onPress}
     >
       <span>
         <Icon name="shield" size={15} />
-        {props.hiddenCount > 0 ? `${props.hiddenCount} hidden · Rules` : "Rules"}
+        {props.isOff ? "Rules off" : hidden}
       </span>
     </button>
   );
@@ -181,7 +193,8 @@ export function Segmented<Value extends string>(props: {
 export function PersonRow(props: {
   name: string;
   avatar: string | null;
-  detail: string;
+  /** Left out where what follows the row says it. */
+  detail?: string | undefined;
   isQueued: boolean;
   isStarred: boolean;
   onOpen: () => void;
@@ -200,7 +213,7 @@ export function PersonRow(props: {
         )}
         <span class="bo-row-text">
           <b>{props.name}</b>
-          <small>{props.detail}</small>
+          {props.detail && <small>{props.detail}</small>}
         </span>
       </button>
       <Chip
@@ -223,12 +236,13 @@ export function PersonRow(props: {
   );
 }
 
-export type SyncState = "synced" | "syncing" | "waiting" | "preserved";
+export type SyncState = "synced" | "syncing" | "waiting" | "device" | "preserved";
 
 const syncLabels: Record<SyncState, { icon: IconName; text: string }> = {
   synced: { icon: "synced", text: "Synced + backed up locally" },
   syncing: { icon: "synced", text: "Saved locally · syncing" },
   waiting: { icon: "offline", text: "Saved locally · offline" },
+  device: { icon: "phone", text: "Only on this phone" },
   preserved: { icon: "archive", text: "Preserved · deleted on Erome" },
 };
 

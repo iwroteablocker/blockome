@@ -22,14 +22,11 @@
   inset: 0;
   overflow: hidden;
   background: #000;
+  user-select: none;
   transform-origin: top center;
   transition:
     transform var(--bo-slow) var(--bo-ease),
     border-radius var(--bo-slow);
-}
-.bo-gestures {
-  height: 100%;
-  user-select: none;
 }
 .bo-reel-scroller {
   height: 100%;
@@ -118,9 +115,6 @@
 }
 .has-sheet :is(.bo-reel-chrome, .bo-reel-top, .bo-reel-scrim) {
   opacity: 0;
-  pointer-events: none;
-}
-.has-sheet :is(.bo-reel-chrome, .bo-reel-top) > * {
   pointer-events: none;
 }
 .has-reel .bo-backdrop {

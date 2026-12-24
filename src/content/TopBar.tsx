@@ -2,13 +2,13 @@
 
 import { useRef, useState } from "preact/hooks";
 import { CONDENSE_AFTER_PX, CONDENSE_TRAVEL_PX } from "../config/tunables";
-import { CaptureButton } from "../dev/CaptureSheet";
-import { libraryOf } from "../domain/ops";
+import { libraryOf, settingsOf } from "../domain/ops";
 import { normalizeText } from "../domain/rules";
 import type { ExploreSort, ListRoute, SearchSort } from "../erome/routes";
 import { Icon } from "../ui/icon";
 import { Chip, FilterPill, IconButton, Segmented } from "../ui/primitives";
 import { isTagPinned, togglePinnedTag } from "./actions";
+import { FullscreenButton } from "./FullscreenButton";
 import { SettingsButton } from "./SettingsButton";
 import type { Shell } from "./shell";
 
@@ -22,15 +22,33 @@ const SEARCH_SORTS = [
   { value: "new", label: "New" },
 ] as const satisfies { value: SearchSort; label: string }[];
 
+/** The rules switched off for the list on screen, and only for as long as it is. */
+export type Bypass = { isOn: boolean; set: (isOn: boolean) => void };
+
+/** One tap shows what the rules block on this page, another puts the rules back. */
+export function BypassChip(props: { shell: Shell; hiddenCount: number; bypass: Bypass }) {
+  const { hiddenCount, bypass } = props;
+  if (!settingsOf(props.shell.state).enabled) return null;
+  const whileOn = hiddenCount > 0 ? `Show ${hiddenCount} blocked` : "Bypass rules";
+  const whileOff = hiddenCount > 0 ? `Rules off (${hiddenCount})` : "Rules off";
+  return (
+    <Chip icon="shield" isSolid isOn={bypass.isOn} onPress={() => bypass.set(!bypass.isOn)}>
+      {bypass.isOn ? whileOff : whileOn}
+    </Chip>
+  );
+}
+
 /** Rules and Raw, in the same place on every list. */
-export function BarActions({ shell, hiddenCount }: { shell: Shell; hiddenCount: number }) {
+export function BarActions(props: { shell: Shell; hiddenCount: number; isBypassed?: boolean }) {
+  const { shell } = props;
   return (
     <>
-      <FilterPill hiddenCount={hiddenCount} onPress={() => shell.openSheet({ type: "rules" })} />
+      <FilterPill
+        hiddenCount={props.hiddenCount}
+        isOff={props.isBypassed ?? false}
+        onPress={() => shell.openSheet({ type: "rules" })}
+      />
       <IconButton icon="raw" size={20} label="Show Erome's own page" onPress={shell.showRaw} />
-      {__DEV__ && (
-        <CaptureButton onPress={() => shell.openSheet({ type: "capture", page: null })} />
-      )}
     </>
   );
 }
@@ -127,24 +145,28 @@ export function BrowseHeader(props: {
   isCondensed: boolean;
   onlyUnopened: boolean;
   onOnlyUnopened: (isOn: boolean) => void;
+  /** Offered on search results only. */
+  bypass: Bypass;
 }) {
-  const { shell, route, onlyUnopened } = props;
+  const { shell, route, onlyUnopened, bypass } = props;
   const isSearch = route.kind === "search";
   return (
     <header class={`bo-browse-header${props.isCondensed ? " is-condensed" : ""}`}>
       <div class={`bo-search-row${isSearch ? " has-back" : ""}`}>
         {isSearch && <IconButton icon="chevronLeft" label="Back" onPress={shell.goBack} />}
         <SearchField shell={shell} query={isSearch ? route.query : ""} />
-        <BarActions shell={shell} hiddenCount={props.hiddenCount} />
+        <BarActions shell={shell} hiddenCount={props.hiddenCount} isBypassed={bypass.isOn} />
       </div>
       <div class="bo-filter-row">
         <SortSwitch shell={shell} route={route} />
         <div class="bo-chip-scroller">
+          {isSearch && <BypassChip shell={shell} hiddenCount={props.hiddenCount} bypass={bypass} />}
           <Chip isOn={onlyUnopened} onPress={() => props.onOnlyUnopened(!onlyUnopened)}>
             Unopened
           </Chip>
           <SearchChips shell={shell} route={route} />
         </div>
+        <FullscreenButton />
         <SettingsButton />
       </div>
     </header>

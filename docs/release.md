@@ -6,11 +6,11 @@ Signing, uploading and listing happen only on the maintainer's explicit decision
 
 `npm run build` writes `dist/dev/` and `dist/release/`. Requirements: Node 24 and npm 11 with the committed lockfile (`npm ci`). The release build is reproducible byte for byte (`npm run check` proves it), unminified and without source maps, so AMO reviewers can rebuild it from the source zip.
 
-|           | Dev                                                                     | Release                                  |
-| --------- | ----------------------------------------------------------------------- | ---------------------------------------- |
-| Add-on ID | `block-ome-dev@block-ome.invalid`                                       | `{3d1fdf57-15f6-467d-85f8-cfde5074f6f6}` |
-| Name      | block-ome (dev)                                                         | block-ome: Erome blocklist & filter      |
-| Extras    | censor module, Capture button, neutral clips, web-accessible admin page | none                                     |
+|           | Dev                                                                   | Release                                  |
+| --------- | --------------------------------------------------------------------- | ---------------------------------------- |
+| Add-on ID | `block-ome-dev@block-ome.invalid`                                     | `{3d1fdf57-15f6-467d-85f8-cfde5074f6f6}` |
+| Name      | block-ome (dev)                                                       | block-ome: Erome blocklist & filter      |
+| Extras    | censor module, capture tool, neutral clips, web-accessible admin page | none                                     |
 
 The dev ID installs beside 0.8.0 and never touches its data.
 

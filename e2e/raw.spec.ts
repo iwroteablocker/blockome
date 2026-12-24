@@ -1,8 +1,7 @@
-/** The way out in a real Firefox: Raw by choice, Raw as a fallback, and the dev capture button. */
+/** The way out in a real Firefox: Raw by choice and Raw as a fallback. */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { fullscreenSettled } from "./reel";
-import { cards, launchShell, sheet } from "./shell";
+import { cards, launchShell } from "./shell";
 import type { ShellSession } from "./shell";
 
 let session: ShellSession;
@@ -122,32 +121,5 @@ describe("Erome's age notice", () => {
     expect(await cards(session.page).count()).toBe(0);
     await toShell();
     await cards(session.page).first().waitFor();
-  });
-});
-
-describe("the dev capture button", () => {
-  it("captures the album, not the list below, from a reel opened over a list", async () => {
-    await session.open("/explore");
-    await cards(session.page).first().locator(".bo-card-media").click();
-    await session.page.locator(".bo-rail").waitFor();
-    await fullscreenSettled(session.page);
-    await session.page.getByRole("button", { name: "Capture DOM structure" }).last().click();
-    const text = await sheet(session.page).getByRole("textbox", { name: "Structure" }).inputValue();
-    expect(text).toMatch(/^page \/a\/\*\n/);
-    expect(text).toContain("div.reposts");
-    expect(text).not.toContain("div#albums");
-  });
-
-  it.each([
-    ["Browse", "/explore", "div#albums.page-content.row"],
-    ["an album page", "/a/mk000001", ".save-collection[data-target=#dialogModal]"],
-  ])("captures the structure of %s without a name, id or word of it", async (_name, path, part) => {
-    await session.open(path);
-    await session.page.getByRole("button", { name: "Capture DOM structure" }).click();
-    const text = await sheet(session.page).getByRole("textbox", { name: "Structure" }).inputValue();
-    expect(text).toContain(part);
-    expect(text).not.toMatch(/mk\d|creator-\d|Album \d|sunrise|harbor|meadow|lantern|granite/);
-    await session.page.getByRole("button", { name: "Copy structure" }).click();
-    await session.page.getByRole("button", { name: "Copied" }).waitFor();
   });
 });

@@ -2,6 +2,7 @@
 
 import {
   censoredClip,
+  censoredComment,
   censoredImage,
   censoredLabel,
   censoredRule,
@@ -16,6 +17,7 @@ export type Labels = {
   title(albumId: string, title: string): string;
   creator(name: string): string;
   word(word: string): string;
+  comment(text: string): string;
   collection(name: string): string;
   rule(rule: Rule): string;
   /** `seed` names the picture in censored builds; `url` is the real one, if the page had one. */
@@ -30,6 +32,7 @@ const plain: Labels = {
   title: (_albumId, title) => title || "Untitled album",
   creator: (name) => name,
   word: (word) => word,
+  comment: (text) => text,
   collection: (name) => name,
   rule: describeRule,
   image: (_seed, url) => url ?? NO_IMAGE,
@@ -43,6 +46,7 @@ export function labelsFor(state: StorageState): Labels {
       title: (albumId) => censoredLabel("album", albumId),
       creator: (name) => (name ? censoredLabel("creator", name.toLowerCase()) : ""),
       word: (word) => censoredLabel("word", word),
+      comment: censoredComment,
       collection: (name) => censoredLabel("collection", name),
       rule: (rule) => describeRule(censoredRule(rule)),
       image: (seed) => censoredImage(seed),

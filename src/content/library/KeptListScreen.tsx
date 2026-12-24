@@ -1,18 +1,21 @@
 /** One collection or tag of the Library as a grid, albums Erome has removed included. */
 
-import { collectionState } from "../../domain/collection-sync";
+import { collectionState, isDeviceOnly } from "../../domain/collection-sync";
 import type { LibraryFilter } from "../../domain/library-query";
 import { libraryOf } from "../../domain/ops";
+import { sendOp } from "../../platform/messages";
 import { Button, EmptyState, IconButton, SyncBadge } from "../../ui/primitives";
 import { AlbumGrid } from "../AlbumGrid";
 import { canPlay, counted } from "../album-view";
 import type { Shell } from "../shell";
 import type { KeptList } from "./kept-list";
 import { shuffleIntoQueue } from "./shuffle";
+import { useSending } from "./use-sending";
 
 export function KeptListScreen({ shell, kept }: { shell: Shell; kept: KeptList }) {
   const { title, collection, views } = kept;
   const { place } = shell;
+  const { isSending, send } = useSending(shell);
   const first = views.find(canPlay)?.card.id;
   const isAllGone = views.length > 0 && views.every((view) => view.isGone);
   const filter: LibraryFilter | null = collection
@@ -25,6 +28,15 @@ export function KeptListScreen({ shell, kept }: { shell: Shell; kept: KeptList }
   const deleteCollection = (id: string) => {
     shell.run({ op: { type: "deleteCollection", id }, text: `Deleted ${title}` });
     shell.goBack();
+  };
+
+  const sendToErome = async (id: string) => {
+    try {
+      await sendOp({ type: "scopeCollection", id, isDeviceOnly: false });
+      await send();
+    } catch (error) {
+      shell.notify(`Not sent: ${String(error)}`);
+    }
   };
 
   return (
@@ -43,8 +55,19 @@ export function KeptListScreen({ shell, kept }: { shell: Shell; kept: KeptList }
       </header>
       <div class="bo-list-detail">
         <span>{counted(views.length, "album")}</span>
-        {collection && <SyncBadge state={collectionState(libraryOf(shell.state), collection)} />}
+        {collection && (
+          <SyncBadge
+            state={isSending ? "syncing" : collectionState(libraryOf(shell.state), collection)}
+          />
+        )}
       </div>
+      {collection && isDeviceOnly(collection) && first !== undefined && (
+        <div class="bo-wide-action">
+          <Button icon="synced" onPress={() => void sendToErome(collection.id)}>
+            Send to Erome
+          </Button>
+        </div>
+      )}
       {isAllGone ? (
         <p class="bo-sheet-note">
           Erome has removed every album here, so there is nothing to play. Their titles, creators

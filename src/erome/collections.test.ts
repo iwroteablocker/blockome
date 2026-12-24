@@ -8,6 +8,8 @@ import { eromeOriginFor } from "./links";
 
 const TOKEN = "mock-csrf-token";
 const ALBUM = "mk000001";
+const NUMBER = "7000001";
+const REF = { id: ALBUM, number: NUMBER };
 const WAIT_PAGE =
   "<!doctype html><html><head><title>Please wait a few moments</title></head></html>";
 
@@ -51,21 +53,22 @@ function answering(body: string, init: ResponseInit & { redirected?: boolean } =
   return { client, sent };
 }
 
+const NEW = `<button class="btn btn-pink new-collection" data-album="${ALBUM}">New</button>`;
 const row = (id: string, album: string, name: string, checked = "") =>
-  `<input type="checkbox" id="row-${id}" class="checkbox-collection" data-collection="${id}" data-album="${album}"${checked}><label for="row-${id}"> ${name}\n </label>`;
+  `<div class="checkbox"><label><input type="checkbox" class="checkbox-collection" data-collection="${id}" data-album="${album}"${checked}> ${name}\n </label></div>`;
 
 describe("fetchSaveModal", () => {
   it("reads every collection and where the album is saved", async () => {
     const client = clientOf();
-    await client.toggleAlbumInCollection("c102", ALBUM, TOKEN);
+    await client.toggleAlbumInCollection("c102", REF, TOKEN);
     expect(await client.fetchSaveModal(ALBUM)).toEqual({
       kind: "ok",
-      value: { collections: ALL, savedIn: ["c102"] },
+      value: { collections: ALL, savedIn: ["c102"], albumNumber: NUMBER },
     });
   });
 
-  it("reads names from labels beside the checkboxes, and falls back to the id", async () => {
-    const html = `<div>${row("c1", ALBUM, "Meadow &amp; orbit", " checked")}${row("c2", ALBUM, "")}</div>`;
+  it("reads names from the labels around the checkboxes, and falls back to the id", async () => {
+    const html = `${NEW}${row("c1", NUMBER, "Meadow &amp; orbit", " checked")}${row("c2", NUMBER, "")}`;
     expect(await answering(html).client.fetchSaveModal(ALBUM)).toEqual({
       kind: "ok",
       value: {
@@ -74,13 +77,13 @@ describe("fetchSaveModal", () => {
           { id: "c2", name: "c2" },
         ],
         savedIn: ["c1"],
+        albumNumber: NUMBER,
       },
     });
   });
 
-  it("accepts a dialog without collections only when it offers to create one", async () => {
-    const empty = `<div><a href="/collections/modal/create/${ALBUM}">New</a></div>`;
-    expect(await answering(empty).client.fetchSaveModal(ALBUM)).toEqual({
+  it("accepts a dialog without collections when it offers to create one for this album", async () => {
+    expect(await answering(NEW).client.fetchSaveModal(ALBUM)).toEqual({
       kind: "ok",
       value: { collections: [], savedIn: [] },
     });
@@ -105,9 +108,10 @@ describe("fetchSaveModal", () => {
     ["truncated markup", '<div class="modal-content"><input class="checkbox-coll'],
     [
       "a row without its collection id",
-      '<input class="checkbox-collection" data-album="mk000001">',
+      `${NEW}<input class="checkbox-collection" data-album="${NUMBER}">`,
     ],
-    ["a good row beside one for another album", row("c1", ALBUM, "x") + row("c2", "mk000009", "y")],
+    ["rows about two albums", NEW + row("c1", NUMBER, "x") + row("c2", "7000009", "y")],
+    ["another album's dialog", NEW.replace(ALBUM, "mk000009") + row("c1", "7000009", "x")],
   ])("calls %s unusable instead of guessing", async (_name, html) => {
     expect(await answering(html).client.fetchSaveModal(ALBUM)).toEqual({ kind: "network" });
   });
@@ -150,15 +154,18 @@ describe("toggleAlbumInCollection", () => {
 
   it("posts once and answers with the re-read dialog", async () => {
     const client = clientOf();
-    const on = await client.toggleAlbumInCollection("c101", ALBUM, TOKEN);
-    expect(on).toEqual({ kind: "ok", dialog: { collections: ALL, savedIn: ["c101"] } });
-    const off = await client.toggleAlbumInCollection("c101", ALBUM, TOKEN);
+    const on = await client.toggleAlbumInCollection("c101", REF, TOKEN);
+    expect(on).toEqual({
+      kind: "ok",
+      dialog: { collections: ALL, savedIn: ["c101"], albumNumber: NUMBER },
+    });
+    const off = await client.toggleAlbumInCollection("c101", REF, TOKEN);
     expect(off.dialog?.savedIn).toEqual([]);
     expect(mock.requests).toEqual([TOGGLE, READ, TOGGLE, READ]);
   });
 
   it("reports a stale token with the unchanged dialog and does not retry", async () => {
-    const result = await clientOf().toggleAlbumInCollection("c101", ALBUM, "stale");
+    const result = await clientOf().toggleAlbumInCollection("c101", REF, "stale");
     expect(result).toMatchObject({ kind: "csrf_419", dialog: { savedIn: [] } });
     expect(mock.requests).toEqual([TOGGLE, READ]);
   });
@@ -171,14 +178,14 @@ describe("toggleAlbumInCollection", () => {
         return response;
       },
     });
-    const result = await client.toggleAlbumInCollection("c101", ALBUM, TOKEN);
+    const result = await client.toggleAlbumInCollection("c101", REF, TOKEN);
     expect(result).toMatchObject({ kind: "network", dialog: { savedIn: ["c101"] } });
     expect(mock.requests).toEqual([TOGGLE, READ]);
   });
 
   it("admits the state is unknown when the re-read fails too", async () => {
     mock.failNext("/collections/modal/save", "interstitial");
-    expect(await clientOf().toggleAlbumInCollection("c101", ALBUM, TOKEN)).toEqual({
+    expect(await clientOf().toggleAlbumInCollection("c101", REF, TOKEN)).toEqual({
       kind: "interstitial",
       dialog: null,
     });
@@ -186,7 +193,7 @@ describe("toggleAlbumInCollection", () => {
 
   it("stops at the wait page without another request", async () => {
     mock.failNext("/c/", "interstitial");
-    expect(await clientOf().toggleAlbumInCollection("c101", ALBUM, TOKEN)).toEqual({
+    expect(await clientOf().toggleAlbumInCollection("c101", REF, TOKEN)).toEqual({
       kind: "interstitial",
       dialog: null,
     });
@@ -195,10 +202,10 @@ describe("toggleAlbumInCollection", () => {
 });
 
 describe("unsave", () => {
-  it("takes the id from the dialog and removes the album from every collection", async () => {
+  it("takes the number from the dialog and removes the album from every collection", async () => {
     const client = clientOf();
-    await client.toggleAlbumInCollection("c101", ALBUM, TOKEN);
-    await client.toggleAlbumInCollection("c103", ALBUM, TOKEN);
+    await client.toggleAlbumInCollection("c101", REF, TOKEN);
+    await client.toggleAlbumInCollection("c103", REF, TOKEN);
     const id = await client.fetchUnsaveModal(ALBUM);
     if (id.kind !== "ok") throw new Error(id.kind);
     expect(await client.unsaveAlbum(id.value, "stale")).toEqual({ kind: "csrf_419" });
@@ -213,21 +220,22 @@ describe("unsave", () => {
 });
 
 describe("createCollection", () => {
-  it("submits Erome's own form once and answers with the new collection", async () => {
+  it("sends the form's own fields once and answers with the new collection", async () => {
     const result = await clientOf().createCollection(ALBUM, "Lantern & co", TOKEN);
     expect(result).toEqual({
       kind: "ok",
-      dialog: { collections: [...ALL, { id: "c104", name: "Lantern & co" }], savedIn: ["c104"] },
+      dialog: {
+        collections: [...ALL, { id: "c104", name: "Lantern & co" }],
+        savedIn: ["c104"],
+        albumNumber: NUMBER,
+      },
     });
     expect(mock.requests.filter((request) => request.startsWith("POST"))).toHaveLength(1);
   });
 
   it.each([
-    [
-      "posts to another site",
-      '<form action="https://elsewhere.invalid/x"><input name="name"></form>',
-    ],
-    ["has no name field", '<form action="/x"><input type="hidden" name="album_id"></form>'],
+    ["is another one", '<form><input type="hidden" name="album_id" value="7000001"></form>'],
+    ["names no album", '<form id="newCollectionFromAlbum"><input name="name"></form>'],
     ["is missing", "<div></div>"],
   ])("sends nothing when the form %s", async (_name, html) => {
     const { client, sent } = answering(html);

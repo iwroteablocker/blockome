@@ -1,10 +1,9 @@
 /** What the Save sheet asks of the background page, and how it reports the outcome. */
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Reaction, Reactions } from "../../erome/reactions";
 import type { FailureKind } from "../../erome/request";
 import { csrfTokenOf } from "../../erome/request";
-import { react, readSaveDialog, saveToNew, sendOp, toggleSave } from "../../platform/messages";
+import { readSaveDialog, saveToNew, sendOp, toggleSave } from "../../platform/messages";
 import type { SaveOutcome } from "../../platform/messages";
 import { albumMeta } from "../album-view";
 import type { AlbumView } from "../album-view";
@@ -16,6 +15,8 @@ export const FAILURE_REASONS: Record<FailureKind, string> = {
   gone: "Erome has removed this album.",
   csrf_419: "Erome wants this page reloaded first.",
   network: "Erome did not answer.",
+  missing: "The Erome account you are logged in to does not have this collection.",
+  refused: "Erome did not take the change.",
 };
 
 /** `null` until Erome's own dialog has been read once. */
@@ -102,38 +103,14 @@ export function useSave(shell: Shell, view: AlbumView) {
 }
 
 /** Erome answered, yet does not show the change: to the user that is no answer. */
-function asFailure(kind: "ok" | FailureKind): FailureKind {
+export function asFailure(kind: "ok" | FailureKind): FailureKind {
   return kind === "ok" ? "network" : kind;
 }
 
-const DONE: Record<Reaction, [on: string, off: string]> = {
-  like: ["Liked on Erome", "Like taken back"],
-  repost: ["Reposted on Erome", "Repost taken back"],
-};
-
-/** Like and Repost live on Erome alone, so nothing shows as on before Erome says so. */
-export function useReactions(shell: Shell, albumId: string, shown: Reactions | null) {
-  const [busy, setBusy] = useState<Reaction | null>(null);
-  const reactions = shell.reactions[albumId] ?? shown;
-
-  const send = async (reaction: Reaction, isOn: boolean) => {
-    const answer = await react({ albumId, reaction, isOn, csrfToken: csrfTokenOf(document) });
-    if (answer.reactions) shell.learnReactions(albumId, answer.reactions);
-    if (answer.reactions?.[reaction] === isOn) return null;
-    if (answer.kind === "unreadable") return "block-ome cannot read this button on Erome's page.";
-    return FAILURE_REASONS[asFailure(answer.kind)];
+/** The Undo of a change made on Erome. `send` resolves to why it failed, which the notice says. */
+export function undoing(send: () => Promise<string | null>): Undo {
+  return async () => {
+    const failure = await send();
+    if (failure) throw new Error(failure);
   };
-  const toggle = async (reaction: Reaction) => {
-    const isOn = !reactions?.[reaction];
-    setBusy(reaction);
-    try {
-      const failure = await send(reaction, isOn);
-      if (failure) shell.notify(`Nothing changed. ${failure}`);
-      else shell.notify(DONE[reaction][isOn ? 0 : 1], () => send(reaction, !isOn));
-    } catch (error) {
-      shell.notify(`Nothing changed: ${String(error)}`);
-    }
-    setBusy(null);
-  };
-  return { reactions, busy, toggle: (reaction: Reaction) => void toggle(reaction) };
 }

@@ -6,11 +6,13 @@ import { collectionState, findCollection } from "../domain/collection-sync";
 import { DEVICE_COLLECTION } from "../domain/library";
 import { eromeOf, libraryOf } from "../domain/ops";
 import type { Op } from "../domain/ops";
-import { KEYS } from "../domain/schema";
-import type { AlbumMeta } from "../domain/schema";
+import { EMPTY_LIBRARY, KEYS } from "../domain/schema";
+import type { AlbumMeta, Library } from "../domain/schema";
 import { createCollectionsClient } from "../erome/collections";
 import type { CollectionsClient } from "../erome/collections";
+import { createFollowClient } from "../erome/follow";
 import { createReactionsClient } from "../erome/reactions";
+import type { Reaction } from "../erome/reactions";
 import type { SaveToggleRequest } from "../platform/messages";
 import { createSaver } from "./erome-save";
 import { createStore } from "./store";
@@ -19,6 +21,7 @@ import { memoryArea } from "./testdata/memory-area";
 
 const NOW = 1_700_000_000_000;
 const ALBUM = "mk000001";
+const REF = { id: ALBUM, number: "7000001" };
 const META: AlbumMeta = { title: "Album 001", creator: "creator-02", videos: 2, images: 1 };
 
 let mock: MockServer;
@@ -112,7 +115,7 @@ describe("toggle", () => {
 
   it("corrects a cache that Erome has moved past", async () => {
     await toggle();
-    await client.toggleAlbumInCollection("c101", ALBUM, "mock-csrf-token");
+    await client.toggleAlbumInCollection("c101", REF, "mock-csrf-token");
     expect(cached()).toEqual(["c101"]);
     await toggle({ saved: false });
     expect(posts()).toHaveLength(2);
@@ -189,7 +192,7 @@ describe("one list of collections", () => {
       { id: "erome-c103", eromeId: "c103", name: "Collection three", albums: [], createdAt: NOW },
     ]);
     expect(stateOf("c101")).toBe("synced");
-    await client.toggleAlbumInCollection("c101", ALBUM, TOKEN);
+    await client.toggleAlbumInCollection("c101", REF, TOKEN);
     await saver.read(client, { albumId: ALBUM });
     expect(mirror("c101")?.albums).toEqual([]);
   });
@@ -260,13 +263,13 @@ type Hold = { isHeld: boolean; release: () => void };
 
 /** Holds the client's next call of one method until released, so a tap can land meanwhile. */
 function holdNext(method: "fetchSaveModal" | "toggleAlbumInCollection" | "createCollection") {
-  const call = client[method] as (...args: string[]) => Promise<unknown>;
+  const call = client[method] as (...args: unknown[]) => Promise<unknown>;
   const hold: Hold = { isHeld: false, release: () => {} };
   const released = new Promise<void>((resolve) => (hold.release = resolve));
   let isArmed = true;
   client = {
     ...client,
-    [method]: async (...args: string[]) => {
+    [method]: async (...args: unknown[]) => {
       if (isArmed) {
         isArmed = false;
         hold.isHeld = true;
@@ -375,31 +378,132 @@ describe("create", () => {
   });
 });
 
-describe("react", () => {
-  const react = (isOn: boolean, csrfToken = TOKEN) =>
-    saver.react(
-      createReactionsClient({
-        fetch: (url, init) => fetch(url, init),
-        baseOrigin: mock.origin,
-        timeoutMs: 5000,
-      }),
-      { albumId: ALBUM, reaction: "like", isOn, csrfToken },
-    );
+describe("a collection the logged-in account does not have", () => {
+  const LOST = { id: "erome-c900", eromeId: "c900", name: "Elsewhere", createdAt: 1 };
+  const seed = (collections: Library["collections"]) =>
+    store.dispatch({ type: "setLibrary", library: { ...EMPTY_LIBRARY, collections } });
 
-  it("likes once for a double tap, and takes it back", async () => {
-    const both = await Promise.all([react(true), react(true)]);
-    expect(both).toEqual(Array(2).fill({ kind: "ok", reactions: { like: true, repost: false } }));
-    expect(posts()).toHaveLength(1);
-    expect(await react(false)).toEqual({ kind: "ok", reactions: { like: false, repost: false } });
+  it("keeps the change waiting and sends nothing", async () => {
+    await seed([{ ...LOST, albums: [] }]);
+    const outcome = await toggle({ collectionId: "c900" });
+    expect(outcome).toMatchObject({ kind: "missing", isConfirmed: false, isSavedOnDevice: true });
+    expect(posts()).toEqual([]);
+    expect(mirror("c900")).toMatchObject({ albums: [ALBUM], pending: [ALBUM] });
+    expect(await toggle({ collectionId: "c900", saved: false })).toMatchObject({ kind: "missing" });
   });
 
-  it("reports what Erome holds after a stale token, and sends nothing when logged out", async () => {
-    expect(await react(true, "stale")).toEqual({
-      kind: "csrf_419",
-      reactions: { like: false, repost: false },
+  it("holds up no other change, and is reported once it is all that is left", async () => {
+    await seed([
+      { ...LOST, albums: [ALBUM, "mk000002"], pending: [ALBUM, "mk000002"] },
+      { ...LOST, id: "one", eromeId: "c101", albums: ["mk000003"], pending: ["mk000003"] },
+      { id: "own", name: "Own", albums: ["mk000004"], createdAt: 1 },
+    ]);
+    expect(await sendNext()).toEqual({ kind: "ok", left: 3 });
+    expect(await sendNext()).toEqual({ kind: "ok", left: 2 });
+    expect(await sendNext()).toEqual({ kind: "missing", left: 2 });
+    expect(posts()).toEqual(["POST /collections/create-from-album", "POST /c/c101/add-album"]);
+  });
+});
+
+describe("a collection kept on the phone", () => {
+  const phone = () => mirror("phone");
+  beforeEach(() =>
+    store.dispatch({
+      type: "setLibrary",
+      library: {
+        ...EMPTY_LIBRARY,
+        collections: [
+          { id: "phone", name: "Collection one", albums: [ALBUM], createdAt: 1, scope: "device" },
+        ],
+      },
+    }),
+  );
+
+  it("takes saves and removals without a word to Erome", async () => {
+    const album = { albumId: "mk000002", collectionId: "phone" };
+    expect(await toggle(album)).toMatchObject({ kind: "ok", isConfirmed: true });
+    const named = { albumId: "mk000003", name: "collection ONE", csrfToken: TOKEN };
+    const saved = await saver.create(client, named);
+    expect(phone()?.albums).toEqual([ALBUM, "mk000002", "mk000003"]);
+    await store.dispatch(saved.inverse as Op);
+    await toggle({ ...album, saved: false });
+    expect(phone()?.albums).toEqual([ALBUM]);
+    expect(await sendNext()).toEqual({ kind: "ok", left: 0 });
+    expect(mock.requests).toEqual([]);
+  });
+
+  it("goes to Erome once the user sends it, into the collection of its name", async () => {
+    await saver.read(client, { albumId: ALBUM });
+    expect(phone()).not.toHaveProperty("eromeId");
+    await store.dispatch({ type: "scopeCollection", id: "phone", isDeviceOnly: false });
+    expect(await sendNext()).toEqual({ kind: "ok", left: 0 });
+    expect(cached()).toHaveLength(1);
+    expect(stateOf("phone")).toBe("synced");
+  });
+});
+
+const deps = () => ({
+  fetch: (url: string, init: RequestInit) => fetch(url, init),
+  baseOrigin: mock.origin,
+  timeoutMs: 5000,
+});
+
+describe("react", () => {
+  const react = (reaction: Reaction, isOn: boolean, csrfToken = TOKEN) =>
+    saver.react(createReactionsClient(deps()), {
+      albumId: ALBUM,
+      reaction,
+      isOn,
+      csrfToken,
+      meta: META,
     });
+
+  it.each([
+    ["like", "liked"],
+    ["repost", "reposted"],
+  ] as const)("keeps a %s, with the album's details, once Erome has it", async (reaction, list) => {
+    expect(await react(reaction, true)).toEqual({ kind: "ok", isOn: true });
+    expect(libraryOf(data)).toMatchObject({ [list]: [ALBUM], albumMeta: { [ALBUM]: META } });
+    expect(await react(reaction, false)).toEqual({ kind: "ok", isOn: false });
+    expect(libraryOf(data)[list]).toEqual([]);
+  });
+
+  it("reposts once for a double tap", async () => {
+    const both = await Promise.all([react("repost", true), react("repost", true)]);
+    expect(both).toEqual(Array(2).fill({ kind: "ok", isOn: true }));
+    expect(posts()).toEqual(["POST /album/repost"]);
+  });
+
+  it("records nothing after a stale token or while logged out", async () => {
+    expect(await react("like", true, "stale")).toEqual({ kind: "csrf_419", isOn: null });
     mock.setGuest(true);
-    expect(await react(true)).toEqual({ kind: "logged_out", reactions: null });
-    expect(posts()).toHaveLength(1);
+    expect(await react("like", true)).toEqual({ kind: "logged_out", isOn: null });
+    expect(await react("repost", true)).toEqual({ kind: "logged_out", isOn: null });
+    expect(libraryOf(data)).toMatchObject({ liked: [], reposted: [] });
+  });
+});
+
+describe("follow", () => {
+  const follow = (isFollowing: boolean, isStarred = isFollowing, csrfToken = TOKEN) =>
+    saver.follow(createFollowClient(deps()), {
+      creator: { name: "Creator-03", userId: "1000003" },
+      isFollowing,
+      isStarred,
+      csrfToken,
+    });
+  const starred = () => libraryOf(data).starredCreators;
+
+  it("moves the star with what Erome confirms, and an undo can leave it as it was", async () => {
+    expect(await follow(true)).toEqual({ kind: "ok", isFollowing: true });
+    expect(starred()).toEqual(["creator-03"]);
+    expect(await follow(false, true)).toEqual({ kind: "ok", isFollowing: false });
+    expect(starred()).toEqual(["creator-03"]);
+    await follow(false);
+    expect(starred()).toEqual([]);
+  });
+
+  it("leaves the star alone when Erome does not take it", async () => {
+    expect(await follow(true, true, "stale")).toMatchObject({ kind: "csrf_419" });
+    expect(starred()).toEqual([]);
   });
 });
