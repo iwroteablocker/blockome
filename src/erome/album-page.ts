@@ -1,5 +1,7 @@
 /** Reads an album's page: its media, title, tags, and the people Erome names on it. */
 
+import { accountOf } from "./account";
+import { parseFollow } from "./follow";
 import { isInterstitialPage } from "./interstitial";
 import { parseEromeUrl } from "./links";
 import { fetchPage, imageUrl, resolveUrl, textOf } from "./page-source";
@@ -42,8 +44,15 @@ export type AlbumPage = {
   reposters: Person[];
   /** In page order. */
   comments: Comment[];
-  /** Missing where the page does not say, as to a logged-out visitor. */
-  reactions?: Reactions;
+  /** What the page says about the logged-in visitor. Missing for anyone else. */
+  visitor?: AlbumVisitor;
+};
+
+/** `isFollowing` is about the uploader, and `null` where the page does not say. */
+export type AlbumVisitor = {
+  account: string;
+  reactions: Reactions;
+  isFollowing: boolean | null;
 };
 
 export type AlbumResult = { ok: true; album: AlbumPage } | { ok: false; reason: PageFailure };
@@ -117,12 +126,23 @@ function parseMedia(group: Element, pageUrl: string): AlbumMedia | null {
   return image && url ? { kind: "photo", url, poster: null, shape: photoShape(image) } : null;
 }
 
+function parseVisitor(page: Document): AlbumVisitor | null {
+  const account = accountOf(page);
+  if (account.kind !== "in") return null;
+  const follow = parseFollow(page);
+  return {
+    account: account.name,
+    reactions: parseReactions(page) ?? {},
+    isFollowing: follow === null || follow === "logged_out" ? null : follow.isFollowing,
+  };
+}
+
 /** Reads everything from the page it is given; nothing here asks Erome for more. */
 export function parseAlbumPage(page: Document, id: string, pageUrl: string): AlbumResult {
   if (isInterstitialPage(page)) return { ok: false, reason: "interstitial" };
   const tags = parseAlbumTags(page);
   if (!tags) return { ok: false, reason: "unreadable" };
-  const reactions = parseReactions(page);
+  const visitor = parseVisitor(page);
   const reposts = [...page.querySelectorAll(REPOSTS)].filter((area) => !area.closest(DIALOG));
   const album: AlbumPage = {
     id,
@@ -136,7 +156,7 @@ export function parseAlbumPage(page: Document, id: string, pageUrl: string): Alb
     comments: Array.from(page.querySelectorAll(COMMENT), (comment) =>
       parseComment(comment, pageUrl),
     ),
-    ...(reactions ? { reactions } : {}),
+    ...(visitor ? { visitor } : {}),
   };
   return { ok: true, album };
 }

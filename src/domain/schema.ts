@@ -4,6 +4,7 @@ import type { SCHEMA_VERSION } from "../config/tunables";
 import { DEFAULT_HIGHLIGHT_COLOR, HISTORY_SHARD_COUNT } from "../config/tunables";
 import { hashText } from "./hash";
 import type { Rule } from "./rules";
+import type { SyncState } from "./sync";
 
 export const KEYS = {
   schema: "bo:schema",
@@ -16,6 +17,7 @@ export const KEYS = {
   queue: "bo:queue",
   tags: "bo:tags",
   queueHistory: "bo:queueHistory",
+  sync: "bo:sync",
 } as const;
 
 /** v0.8.0 keys. Read for migration and the 0.8.0 backup; never written or removed. */
@@ -38,6 +40,8 @@ export type Settings = {
   reelFit?: ReelFit;
   /** Whether a clip that ends moves the reel on. Off, it starts over. Missing means on. */
   reelAutoplay?: boolean;
+  /** Whether opening the Library looks once a day for what is new on Erome. Missing means on. */
+  dailySync?: boolean;
 };
 
 /** `fit` shows the whole picture, `fill` crops it to the screen. */
@@ -59,6 +63,10 @@ export function fitOf(settings: Settings): ReelFit {
 
 export function isAutoplaying(settings: Settings): boolean {
   return settings.reelAutoplay ?? true;
+}
+
+export function isSyncingDaily(settings: Settings): boolean {
+  return settings.dailySync ?? true;
 }
 
 export function isSkippingOpened({ nextUp }: Settings): boolean {
@@ -93,7 +101,10 @@ export type LocalCollection = {
  * Things the user keeps locally: collections, per-album tags, starred creators, pinned tags.
  * `albumMeta` is what pages showed of the saved albums: it filters without a fetch, and it is
  * what is left of an album Erome removes. `liked` and `reposted` are the albums Erome has shown to
- * be so, newest last; one missing there may also just not have been looked at.
+ * be so, newest last; one missing there may also just not have been looked at. `saved` is the same
+ * for Erome's own Saved list, which holds albums of collections and others. `followed` are the
+ * creators Erome has shown to be followed, and `followPending` those whose star, or lack of one,
+ * it has yet to be told; a missing list is an empty one.
  */
 export type Library = {
   collections: LocalCollection[];
@@ -103,6 +114,9 @@ export type Library = {
   albumMeta: Record<string, AlbumMeta>;
   liked: string[];
   reposted: string[];
+  saved?: string[];
+  followed?: string[];
+  followPending?: string[];
 };
 
 export const EMPTY_LIBRARY: Library = {
@@ -188,6 +202,7 @@ export type StoredValues = {
   [KEYS.queue]: Queue;
   [KEYS.tags]: TagCache;
   [KEYS.queueHistory]: QueueHistory;
+  [KEYS.sync]: SyncState;
 };
 
 /** History shard key for an album id. The hash is part of the stored format; never change it. */

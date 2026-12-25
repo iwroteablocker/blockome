@@ -43,12 +43,11 @@ function countOf(card: Element, selector: string): number {
  * The album's id is the one in its link. The number in the card's own `album-<n>` id is internal
  * to Erome and opens nothing. Erome names the uploader on every card except a profile's own albums.
  */
-function parseCard(card: Element, route: ListRoute, pageUrl: string): AlbumCard | null {
+function parseCard(card: Element, owner: string, pageUrl: string): AlbumCard | null {
   const href = card.querySelector("a.album-link")?.getAttribute("href");
   const link = parseEromeUrl(resolveUrl(href, pageUrl) ?? "");
   if (link?.kind !== "album") return null;
   const { id } = link;
-  const owner = route.kind === "profile" ? route.name : "";
   return {
     id,
     title: textOf(card, ".album-title"),
@@ -60,7 +59,17 @@ function parseCard(card: Element, route: ListRoute, pageUrl: string): AlbumCard 
   };
 }
 
-function nextUrl(page: Document, pageUrl: string): string | null {
+/** The cards of a grid; `owner` made those that name nobody. */
+export function readCards(grid: ParentNode, owner: string, pageUrl: string) {
+  const elements = [...grid.querySelectorAll(CARD)];
+  const cards = elements
+    .map((element) => parseCard(element, owner, pageUrl))
+    .filter((card) => card !== null);
+  return { cards, unreadCount: elements.length - cards.length };
+}
+
+/** The next page as Erome announces it, if it does. */
+export function nextUrl(page: Document, pageUrl: string): string | null {
   const url = resolveUrl(page.querySelector(NEXT_PAGE)?.getAttribute("href"), pageUrl);
   return url && new URL(url).origin === new URL(pageUrl).origin ? url : null;
 }
@@ -70,11 +79,11 @@ export function parseListPage(page: Document, route: ListRoute, pageUrl: string)
   if (isInterstitialPage(page)) return { ok: false, reason: "interstitial" };
   const grid = page.querySelector(GRID);
   if (!grid && !page.querySelector(TABS)) return { ok: false, reason: "unreadable" };
-  const elements = grid ? [...grid.querySelectorAll(CARD)] : [];
-  const cards = elements
-    .map((element) => parseCard(element, route, pageUrl))
-    .filter((card) => card !== null);
-  if (elements.length > 0 && cards.length === 0) return { ok: false, reason: "unreadable" };
+  const owner = route.kind === "profile" ? route.name : "";
+  const { cards, unreadCount } = grid
+    ? readCards(grid, owner, pageUrl)
+    : { cards: [], unreadCount: 0 };
+  if (unreadCount > 0 && cards.length === 0) return { ok: false, reason: "unreadable" };
   const profileAvatar = imageUrl(page, PROFILE_AVATAR, pageUrl);
   const follow = route.kind === "profile" ? parseFollow(page) : null;
   return { ok: true, page: { cards, nextUrl: nextUrl(page, pageUrl), profileAvatar, follow } };

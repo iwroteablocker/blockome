@@ -2,6 +2,8 @@
 
 import { render } from "preact";
 import "../ui/tokens.css";
+import "../ui/controls.css";
+import "../content/rules/rules.css";
 import { loadFont } from "../ui/font";
 import { App } from "./App";
 import "./admin.css";

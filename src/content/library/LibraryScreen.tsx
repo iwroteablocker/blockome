@@ -1,30 +1,20 @@
-/** The Library: one list of collections, the user's own tags, starred creators, and the backup. */
+/** The Library: collections, saved, liked and reposted, own tags, starred creators, and the backup. */
 
 import { useState } from "preact/hooks";
-import { collectionState, isGone } from "../../domain/collection-sync";
-import { keptAlbums, starredShelf, tagShelf } from "../../domain/library-query";
-import { libraryOf } from "../../domain/ops";
-import type { Library, LocalCollection } from "../../domain/schema";
+import { isGone } from "../../domain/collection-sync";
+import { keptAlbums, tagShelf } from "../../domain/library-query";
+import { libraryOf, syncOf } from "../../domain/ops";
+import { areStarsLinked, stageOf } from "../../domain/sync";
+import type { AccountList } from "../../domain/sync";
 import { Icon } from "../../ui/icon";
-import {
-  Chip,
-  EmptyState,
-  IconButton,
-  PersonRow,
-  SectionHeader,
-  SyncBadge,
-  TextButton,
-} from "../../ui/primitives";
-import {
-  isProfileQueued,
-  queueProfiles,
-  togglePinnedTag,
-  toggleQueuedProfile,
-  toggleStarredCreator,
-} from "../actions";
+import { Chip, EmptyState, IconButton, SectionHeader } from "../../ui/primitives";
+import { togglePinnedTag } from "../actions";
 import { counted } from "../album-view";
+import { agoText } from "../next-up/ago";
 import { SettingsButton } from "../SettingsButton";
 import type { Shell } from "../shell";
+import { CreatorShelf } from "./CreatorShelf";
+import { CollectionTile, coversOf, AccountTile } from "./ShelfTile";
 import { shuffleIntoQueue } from "./shuffle";
 
 type Section = "collections" | "tags" | "creators";
@@ -35,61 +25,11 @@ const SECTIONS = [
   { value: "creators", label: "Creators" },
 ] as const satisfies { value: Section; label: string }[];
 
-const MOSAIC_SIZE = 3;
-
-function coversOf(library: Library, albums: readonly string[]): string[] {
-  return albums.filter((id) => !isGone(library, id)).slice(0, MOSAIC_SIZE);
-}
-
-function CollectionTile({ shell, collection }: { shell: Shell; collection: LocalCollection }) {
-  const { labels } = shell;
-  const library = libraryOf(shell.state);
-  const { id, albums } = collection;
-  const name = labels.collection(collection.name);
-  const covers = coversOf(library, albums);
-  return (
-    <article class="bo-collection">
-      <button type="button" onClick={() => shell.openPlace({ kind: "collection", id })}>
-        {covers.length > 0 ? (
-          <span class="bo-mosaic">
-            {covers.map((albumId) => (
-              <img
-                key={albumId}
-                src={labels.image(albumId, library.albumMeta[albumId]?.cover ?? null)}
-                alt=""
-              />
-            ))}
-          </span>
-        ) : (
-          <span class="bo-mosaic is-empty">
-            <Icon name={albums.length > 0 ? "archive" : "bookmark"} size={34} />
-          </span>
-        )}
-        <b>
-          {name} <i>{albums.length}</i>
-        </b>
-        <SyncBadge state={collectionState(library, collection)} />
-      </button>
-      {covers.length > 0 && (
-        <span class="bo-collection-play">
-          <IconButton
-            icon="shuffle"
-            size={18}
-            label={`Shuffle ${name} into Next Up`}
-            onMedia
-            onPress={() => void shuffleIntoQueue(shell, { collection: { on: "device", id } })}
-          />
-        </span>
-      )}
-    </article>
-  );
-}
-
 function Collections({ shell }: { shell: Shell }) {
   const { collections } = libraryOf(shell.state);
   return (
     <section aria-label="Collections">
-      <SectionHeader title="Collections" icon="bookmark" detail="As saved from this phone" />
+      <SectionHeader title="Collections" icon="bookmark" detail="Here and on Erome" />
       {collections.length === 0 && (
         <EmptyState
           title="No collections yet"
@@ -99,6 +39,26 @@ function Collections({ shell }: { shell: Shell }) {
       <div class="bo-shelf-grid">
         {collections.map((collection) => (
           <CollectionTile key={collection.id} shell={shell} collection={collection} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const ACCOUNT_LISTS: readonly AccountList[] = ["saved", "liked", "reposted"];
+
+/** Before the first sync an empty shelf would only say that nobody has looked yet. */
+function AccountShelves({ shell }: { shell: Shell }) {
+  const library = libraryOf(shell.state);
+  const isSynced = areStarsLinked(syncOf(shell.state));
+  const lists = ACCOUNT_LISTS.filter((list) => isSynced || library[list]?.length);
+  if (lists.length === 0) return null;
+  return (
+    <section aria-label="Saved, liked and reposted">
+      <SectionHeader title="Saved, liked and reposted" icon="heart" detail="On Erome" />
+      <div class="bo-shelf-grid">
+        {lists.map((list) => (
+          <AccountTile key={list} shell={shell} list={list} />
         ))}
       </div>
     </section>
@@ -178,34 +138,12 @@ function Tags({ shell }: { shell: Shell }) {
   );
 }
 
-function Creators({ shell }: { shell: Shell }) {
-  const { state, labels, run } = shell;
-  const creators = starredShelf(libraryOf(state));
-  const waiting = creators.filter(({ name }) => !isProfileQueued(state, name));
-  const queueAll = () => run(queueProfiles(waiting.map(({ name }) => name)));
-  return (
-    <section aria-label="Creators">
-      <SectionHeader title="Creators" icon="star" detail="Starred">
-        {waiting.length > 0 && <TextButton onPress={queueAll}>Queue all</TextButton>}
-      </SectionHeader>
-      {creators.length === 0 && (
-        <p class="bo-sheet-note">Star a creator on their page and they stay here.</p>
-      )}
-      {creators.map(({ name, count }) => (
-        <PersonRow
-          key={name}
-          name={labels.creator(name)}
-          avatar={null}
-          detail={count > 0 ? `${counted(count, "album")} saved` : "Starred"}
-          isQueued={isProfileQueued(state, name)}
-          isStarred
-          onOpen={() => shell.goTo({ kind: "profile", name, tab: "all" })}
-          onQueue={() => run(toggleQueuedProfile(state, name))}
-          onStar={() => run(toggleStarredCreator(state, name))}
-        />
-      ))}
-    </section>
-  );
+/** The sheet behind this row holds both the backup and the sync. */
+function syncText(shell: Shell): string {
+  const { run, last } = syncOf(shell.state);
+  if (shell.sync.isRunning) return `Syncing with Erome: ${run ? stageOf(run) : "starting"}`;
+  if (run) return "Sync with Erome stopped";
+  return last ? `Synced with Erome ${agoText(last.at, Date.now())}` : "Not synced with Erome yet";
 }
 
 export function LibraryScreen({ shell }: { shell: Shell }) {
@@ -244,12 +182,14 @@ export function LibraryScreen({ shell }: { shell: Shell }) {
           <small>
             {counted(kept.length, "album")}, {gone} no longer on Erome
           </small>
+          <small>{syncText(shell)}</small>
         </span>
         <Icon name="chevronRight" size={18} />
       </button>
       {isShown("collections") && <Collections shell={shell} />}
+      {isShown("collections") && <AccountShelves shell={shell} />}
       {isShown("tags") && <Tags shell={shell} />}
-      {isShown("creators") && <Creators shell={shell} />}
+      {isShown("creators") && <CreatorShelf shell={shell} />}
     </div>
   );
 }

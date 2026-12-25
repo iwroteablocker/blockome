@@ -4,7 +4,7 @@ import { SCHEMA_VERSION } from "../config/tunables";
 import { migrateV8 } from "../background/migrate-v8";
 import { keepOnDevice } from "../domain/collection-sync";
 import type { MarkRecord } from "../domain/marks";
-import { libraryOf, rulesOf, settingsOf } from "../domain/ops";
+import { libraryOf, rulesOf, settingsOf, syncOf } from "../domain/ops";
 import type { Op, StorageState } from "../domain/ops";
 import { createRule, normalizeText } from "../domain/rules";
 import type { Rule, RuleInput } from "../domain/rules";
@@ -22,9 +22,17 @@ export type Backup = {
   library: Library;
   erome: unknown;
   marks: Record<string, Mark>;
+  /** The Erome user whose collections, likes and reposts the library mirrors. */
+  account?: string;
 };
 
-export type Restore = { rules: Rule[]; settings: Settings; library: Library; marks: MarkRecord[] };
+export type Restore = {
+  rules: Rule[];
+  settings: Settings;
+  library: Library;
+  marks: MarkRecord[];
+  account?: string;
+};
 
 type Loose = Record<string, unknown>;
 
@@ -49,6 +57,7 @@ export function allMarks(state: StorageState): Record<string, Mark> {
 }
 
 export function buildBackup(state: StorageState, now: number): Backup {
+  const { account } = syncOf(state);
   return {
     format: BACKUP_FORMAT,
     schema: SCHEMA_VERSION,
@@ -58,6 +67,7 @@ export function buildBackup(state: StorageState, now: number): Backup {
     library: libraryOf(state),
     erome: state[KEYS.erome] ?? null,
     marks: allMarks(state),
+    ...(account === null ? {} : { account }),
   };
 }
 
@@ -113,6 +123,7 @@ function sanitizeSettings(value: unknown): Settings {
           },
         }),
     ...(source.reelAutoplay === false ? { reelAutoplay: false } : {}),
+    ...(source.dailySync === false ? { dailySync: false } : {}),
   };
 }
 
@@ -184,6 +195,9 @@ function sanitizeLibrary(value: unknown): Library {
       .map(([albumId, tags]) => [albumId, normalizedList(tags)] as const)
       .filter(([, tags]) => tags.length > 0),
   );
+  const saved = [...new Set(stringList(source.saved))];
+  const followed = normalizedList(source.followed);
+  const followPending = normalizedList(source.followPending);
   const library: Library = {
     collections,
     albumTags,
@@ -192,6 +206,9 @@ function sanitizeLibrary(value: unknown): Library {
     albumMeta: sanitizeAlbumMeta(source.albumMeta),
     liked: [...new Set(stringList(source.liked))],
     reposted: [...new Set(stringList(source.reposted))],
+    ...(saved.length > 0 ? { saved } : {}),
+    ...(followed.length > 0 ? { followed } : {}),
+    ...(followPending.length > 0 ? { followPending } : {}),
   };
   return source.liked === undefined ? keepOnDevice(library) : library;
 }
@@ -222,6 +239,7 @@ export function parseBackup(text: string, now: number): Restore | { error: strin
       settings: sanitizeSettings(source.settings),
       library: sanitizeLibrary(source.library),
       marks: sanitizeMarks(source.marks),
+      ...(typeof source.account === "string" ? { account: source.account } : {}),
     };
   }
   if (typeof source.version === "number" || "blockedKeywords" in source || "keywords" in source) {
@@ -230,11 +248,17 @@ export function parseBackup(text: string, now: number): Restore | { error: strin
   return { error: "This file is not a block-ome backup." };
 }
 
+/** Everything about a sync but the pause Erome asked for, which holds for any library. */
+const UNSYNCED = { run: null, isStopped: false, fullAt: 0, refreshAt: 0, last: null };
+
 export function restoreSummary({ rules, marks }: Restore): string {
   return `Restored ${rules.length} rules and ${marks.length} marks`;
 }
 
-/** One undoable op: snapshot, replace rules, settings and library, merge marks. */
+/**
+ * One undoable op: snapshot, replace rules, settings and library, merge marks. The library still
+ * belongs to the account it was made on, and has to be synced again before it counts as such.
+ */
 export function restoreOp(restore: Restore, reason: string): Op {
   return {
     type: "batch",
@@ -243,6 +267,7 @@ export function restoreOp(restore: Restore, reason: string): Op {
       { type: "setRules", rules: restore.rules },
       { type: "setSettings", patch: restore.settings },
       { type: "setLibrary", library: restore.library },
+      { type: "setSync", patch: { ...UNSYNCED, account: restore.account ?? null } },
       { type: "recordMarks", marks: restore.marks },
     ],
   };

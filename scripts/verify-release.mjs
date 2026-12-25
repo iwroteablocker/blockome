@@ -16,7 +16,7 @@ const RELEASE_DIR = join(ROOT, "dist/release");
 const DEV_DIR = join(ROOT, "dist/dev");
 
 /** Release code and styles, icons excluded. Raise deliberately when a slice adds a surface. */
-const SIZE_BUDGET_BYTES = 530_000;
+const SIZE_BUDGET_BYTES = 600_000;
 /** esbuild names every bundled module in a comment; dev-only modules live in src/dev/. */
 const DEV_MODULE_MARKER = "// src/dev/";
 /** The dev-only Capture button's label; its absence proves the button itself is gone. */

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { migrateV8, migratedStorage } from "../background/migrate-v8";
 import realStorage from "../background/testdata/v8-storage.json";
-import { applyOp, rulesOf, settingsOf } from "../domain/ops";
-import type { StorageState } from "../domain/ops";
+import { applyOp, rulesOf, settingsOf, syncOf } from "../domain/ops";
+import type { Op, StorageState } from "../domain/ops";
 import { createRule } from "../domain/rules";
 import { KEYS } from "../domain/schema";
+import { EMPTY_SYNC } from "../domain/sync";
 import {
   allMarks,
   buildBackup,
@@ -49,6 +50,9 @@ describe("v1 backup", () => {
       albumMeta: { mk000001: { title: "Album 001", creator: "creator-03", videos: 1, images: 2 } },
       liked: ["mK000001", "mk000001"],
       reposted: ["mk000002"],
+      saved: ["mk000003"],
+      followed: ["creator-03"],
+      followPending: ["creator-04"],
     };
     const backup = buildBackup({ [KEYS.library]: library }, NOW);
     const read = (file: object) => {
@@ -108,6 +112,19 @@ describe("v1 backup", () => {
     expect(restore).toMatchObject({
       library: { collections: [{ ...collections[0], scope: "device" }, collections[1]] },
     });
+  });
+
+  it("keeps whose account the library mirrors, but not that it is in step with it", () => {
+    const synced = { ...EMPTY_SYNC, account: "creator-00", fullAt: 5, refreshAt: 6 };
+    const settings = { ...settingsOf({}), dailySync: false };
+    const state = { [KEYS.sync]: synced, [KEYS.settings]: settings };
+    const restore = parseBackup(JSON.stringify(buildBackup(state, NOW)), NOW);
+    if ("error" in restore) throw new Error(restore.error);
+    expect(restore.settings).toEqual(settings);
+    const phone = { [KEYS.sync]: { ...synced, account: "creator-07", pausedUntil: 9 } };
+    const { writes, inverse } = applyOp(phone, restoreOp(restore, "test"), NOW);
+    expect(syncOf(writes)).toEqual({ ...EMPTY_SYNC, account: "creator-00", pausedUntil: 9 });
+    expect(syncOf(applyOp(writes, inverse as Op, NOW).writes)).toEqual(phone[KEYS.sync]);
   });
 
   it("normalises the names and tags of a hand-edited library, and drops blank ones", () => {

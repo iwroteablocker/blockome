@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { UNDO_WINDOW_MS } from "../config/tunables";
-import { isCensored } from "../dev/censor";
-import { devOf, rulesOf, settingsOf } from "../domain/ops";
+import { devOf, settingsOf } from "../domain/ops";
 import type { Op } from "../domain/ops";
 import { ALL_SHARD_KEYS, KEYS, LEGACY_KEYS } from "../domain/schema";
 import { sendOp } from "../platform/messages";
@@ -62,7 +61,6 @@ export function App() {
   }, [notice]);
 
   if (!state) return <main class="page" aria-busy="true" />;
-  const censored = __DEV__ && isCensored(devOf(state));
   const undo = notice?.undo;
 
   return (
@@ -85,7 +83,7 @@ export function App() {
           </button>
         ))}
       </nav>
-      {tab === "rules" && <RulesPanel rules={rulesOf(state)} censored={censored} run={run} />}
+      {tab === "rules" && <RulesPanel state={state} run={run} />}
       {tab === "settings" && (
         <SettingsPanel
           settings={settingsOf(state)}

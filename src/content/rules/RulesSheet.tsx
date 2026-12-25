@@ -11,7 +11,7 @@ import { sheetSize } from "../shell";
 import type { Shell } from "../shell";
 import { BlockedHere } from "./BlockedHere";
 import type { ListPageRules } from "./BlockedHere";
-import { groupOf, matchesText, RULE_GROUPS } from "./rule-groups";
+import { groupedRules } from "./rule-groups";
 import type { RuleGroup } from "./rule-groups";
 import { GroupChips, RuleField } from "./RuleField";
 import { RuleList } from "./RuleList";
@@ -44,11 +44,8 @@ export function RulesSheet(props: {
   const [chosen, setChosen] = useState<RuleGroup>("word");
   const [text, setText] = useState("");
   const kind = view === "options" ? null : view;
-  const group = kind && !RULE_GROUPS[kind].includes(chosen) ? "word" : chosen;
-
+  const { group, groups, rules } = groupedRules(counted, kind ?? "block", chosen, text);
   const totalOf = (wanted: RuleKind) => counted.filter(({ rule }) => rule.kind === wanted).length;
-  const found = counted.filter(({ rule }) => rule.kind === kind && matchesText(rule, text));
-  const inGroup = (wanted: RuleGroup) => found.filter(({ rule }) => groupOf(rule) === wanted);
 
   return (
     <Sheet
@@ -69,11 +66,7 @@ export function RulesSheet(props: {
           />
           {kind && (
             <>
-              <GroupChips
-                groups={RULE_GROUPS[kind].map((value) => ({ value, count: inGroup(value).length }))}
-                value={group}
-                onChange={setChosen}
-              />
+              <GroupChips groups={groups} value={group} onChange={setChosen} />
               <RuleField
                 shell={shell}
                 albums={albums}
@@ -100,10 +93,11 @@ export function RulesSheet(props: {
       )}
       {kind ? (
         <RuleList
+          key={`${kind}:${group}`}
           shell={shell}
           kind={kind}
           group={group}
-          rules={inGroup(group)}
+          rules={rules}
           isSearching={text.trim() !== ""}
         />
       ) : (

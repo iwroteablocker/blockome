@@ -9,8 +9,7 @@ import { asFailure, FAILURE_REASONS, undoing } from "./library/use-save";
 import type { Shell } from "./shell";
 
 /**
- * Following stars the creator and unfollowing takes the star off. A star alone sends nothing: it
- * is the user's own, and creators may see who follows them.
+ * Following stars the creator and unfollowing takes the star off, once Erome has confirmed it.
  */
 export function useFollow(
   shell: Shell,

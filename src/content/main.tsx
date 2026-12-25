@@ -3,10 +3,12 @@
 import { render } from "preact";
 import { censorNativePage } from "../dev/censor-native";
 import { mountCapture } from "../dev/mount";
+import { accountOf } from "../erome/account";
 import { parseAlbumPage } from "../erome/album-page";
+import { parseFollow } from "../erome/follow";
 import { parseEromeRoute } from "../erome/routes";
 import type { EromeRoute } from "../erome/routes";
-import { reportTabLoaded } from "../platform/messages";
+import { reportTabLoaded, sendOp } from "../platform/messages";
 import { recordAlbumVisit } from "./album-visit";
 import { AlbumScreen } from "./AlbumScreen";
 import { documentParsed } from "./document-parsed";
@@ -33,14 +35,26 @@ function isFromHistory(): boolean {
   return visit?.type === "back_forward";
 }
 
+/** Whether the user follows this creator, which no list of Erome's says. */
+async function recordProfileVisit(name: string): Promise<void> {
+  const account = accountOf(document);
+  const follow = parseFollow(document);
+  if (account.kind !== "in" || follow === null || follow === "logged_out") return;
+  if (isFromHistory()) return;
+  const { isFollowing } = follow;
+  const shown = { creator: { name, isFollowing } };
+  await sendOp({ type: "mirrorVisit", account: account.name, shown });
+}
+
 /** The opt-in catch may close this tab, so an album it took is not marked opened. */
-async function visitPage(albumId: string | null): Promise<void> {
+async function visitPage(page: Extract<EromeRoute, { kind: "album" | "profile" }>): Promise<void> {
   await documentParsed();
   const isCaught = await reportTabLoaded(location.href);
-  if (albumId === null || isCaught) return;
-  const result = parseAlbumPage(document, albumId, location.href);
+  if (page.kind === "profile") return recordProfileVisit(page.name);
+  if (isCaught) return;
+  const result = parseAlbumPage(document, page.id, location.href);
   if (!result.ok) return;
-  if (isFromHistory()) delete result.album.reactions;
+  if (isFromHistory()) delete result.album.visitor;
   await recordAlbumVisit(result.album);
 }
 
@@ -55,7 +69,7 @@ if (route && route.kind !== "album") {
 }
 if (__DEV__) mountCapture();
 if (route?.kind === "album" || route?.kind === "profile") {
-  visitPage(route.kind === "album" ? route.id : null).catch((error: unknown) => {
+  visitPage(route).catch((error: unknown) => {
     console.warn("block-ome: this visit was not recorded", error);
   });
 }

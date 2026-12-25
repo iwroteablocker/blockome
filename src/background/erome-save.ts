@@ -8,11 +8,9 @@ import { normalizeText } from "../domain/rules";
 import { KEYS } from "../domain/schema";
 import type { AlbumMeta, Library, LocalCollection } from "../domain/schema";
 import type { ChangeResult, CollectionsClient, SaveDialog } from "../erome/collections";
-import type { FollowClient, FollowResult } from "../erome/follow";
 import type { ReactionsClient, ReactResult } from "../erome/reactions";
 import type { EromeResult } from "../erome/request";
 import type {
-  FollowRequest,
   ReactRequest,
   SaveCreateRequest,
   SaveOutcome,
@@ -21,6 +19,8 @@ import type {
   SaveToggleRequest,
   SendResult,
 } from "../platform/messages";
+import { createTurns } from "./in-turn";
+import type { InTurn } from "./in-turn";
 import type { Store } from "./store";
 
 type Request<T> = Omit<T, "type">;
@@ -35,7 +35,13 @@ export type Saver = {
   create(client: CollectionsClient, request: Request<SaveCreateRequest>): Promise<SaveOutcome>;
   sendNext(client: CollectionsClient, request: Request<SaveSendRequest>): Promise<SendResult>;
   react(client: ReactionsClient, request: Request<ReactRequest>): Promise<ReactResult>;
-  follow(client: FollowClient, request: Request<FollowRequest>): Promise<FollowResult>;
+  /** One conversation with Erome at a time, so an older read never overwrites a newer one. */
+  inTurn: InTurn;
+  /** For a task that already has its turn; waiting for another one there would never end. */
+  now: {
+    read(client: CollectionsClient, albumId: string): Promise<EromeResult<SaveDialog>>;
+    sendNext(client: CollectionsClient, request: Request<SaveSendRequest>): Promise<SendResult>;
+  };
 };
 
 /** One album's wanted place in one collection. */
@@ -48,15 +54,7 @@ const isLocalChange = (collection: LocalCollection | undefined, saved: boolean) 
   isDeviceOnly(collection) || (!saved && collection !== undefined && !collection.eromeId);
 
 export function createSaver(store: Store, newId: () => string): Saver {
-  let tail: Promise<unknown> = Promise.resolve();
-
-  /** One conversation with Erome at a time, so an older read never overwrites a newer one. */
-  function inTurn<T>(task: () => Promise<T>): Promise<T> {
-    const run = tail.then(task);
-    tail = run.catch(() => undefined);
-    return run;
-  }
-
+  const inTurn = createTurns();
   const readLibrary = async (): Promise<Library> => libraryOf(await store.read([KEYS.library]));
 
   async function read(client: CollectionsClient, albumId: string) {
@@ -272,25 +270,13 @@ export function createSaver(store: Store, newId: () => string): Saver {
     return result;
   }
 
-  async function follow(client: FollowClient, request: Request<FollowRequest>) {
-    const { creator, isFollowing, isStarred, csrfToken } = request;
-    const result = await client.setFollowing(creator, isFollowing, csrfToken);
-    if (result.isFollowing === isFollowing) {
-      await store.dispatch({
-        type: isStarred ? "libraryAdd" : "libraryRemove",
-        list: { kind: "starredCreators" },
-        items: [creator.name],
-      });
-    }
-    return result;
-  }
-
   return {
     read: (client, { albumId }) => inTurn(() => read(client, albumId)),
     toggle,
     create,
     sendNext: (client, request) => inTurn(() => sendNext(client, request)),
     react: (client, request) => inTurn(() => react(client, request)),
-    follow: (client, request) => inTurn(() => follow(client, request)),
+    inTurn,
+    now: { read, sendNext },
   };
 }

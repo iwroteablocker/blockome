@@ -314,6 +314,9 @@ describe("Rules", () => {
     expect(await view("Block").textContent()).toBe("Block64");
     expect(await groupTexts()).toEqual(["Words 61", "Creators 2", "Tags 0", "Albums 1"]);
     await session.screenshot("rules-words-390.png");
+    await sheet(session.page).getByText("Showing 60 of 61").waitFor();
+    await inSheet("Show more").click();
+    await expect.poll(() => sheet(session.page).locator(".bo-rule-chip").count()).toBe(61);
     await field("Find or block a word").fill("orbi");
     await expect.poll(groupTexts).toEqual(["Words 1", "Creators 2", "Tags 0", "Albums 0"]);
     expect(await sheet(session.page).locator(".bo-rule-chip").count()).toBe(1);
@@ -354,6 +357,10 @@ describe("Rules", () => {
     await expect.poll(ruleIds).toHaveLength(1);
     await field("Find or block a word").fill("GRANITE");
     await expect.poll(() => submit().textContent()).toBe("Blocked");
+    expect(await submit().isDisabled()).toBe(true);
+    await group("Creators").click();
+    await field("Find or block a creator").fill("@");
+    await expect.poll(() => submit().textContent()).toBe("Block");
     expect(await submit().isDisabled()).toBe(true);
   });
 

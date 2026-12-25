@@ -139,22 +139,6 @@
   }
 }
 
-.bo-empty {
-  display: grid;
-  justify-items: center;
-  gap: var(--bo-space-2);
-  padding: 48px var(--bo-space-5);
-  text-align: center;
-}
-.bo-empty h3 {
-  font: var(--bo-type-heading);
-}
-.bo-empty p {
-  max-width: 32ch;
-  margin-bottom: var(--bo-space-2);
-  color: var(--bo-text-2);
-}
-
 /* Phone on its side: sheets dock to the right so the picture stays in view. */
 @container bo-shell (orientation: landscape) {
   .bo-sheet:is(.is-tall, .is-half) {

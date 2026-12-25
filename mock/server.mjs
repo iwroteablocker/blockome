@@ -4,7 +4,7 @@
  *
  * Failure switches on any route: `?fail=timeout` (never answers), `?fail=lost` (does the work,
  * then never answers), `?fail=419` (stale CSRF), `?fail=interstitial` (anti-bot wait page),
- * `?fail=slow` (answers as usual, but late).
+ * `?fail=slow` (answers as usual, but late), `?fail=unreadable` (a page nobody has seen before).
  * `?as=guest` is a logged-out visitor. A test holding the server handle can set both without a
  * query, for requests whose URL it does not choose: `failNext` and `setGuest`. `removeAlbum`
  * makes an album answer 410, as one its creator deleted does.
@@ -19,8 +19,12 @@
  * Albums, creators and the visitor have an internal number beside their id or name, as on Erome:
  * `add-album`, `unsave` and `follow` take only the number, everything else only the id.
  *
+ * The visitor's lists show what the account holds: `mock.account` is that state, for a test to
+ * read and to change behind the add-on's back, and `setAccount` logs in somebody else. As recorded,
+ * a full page of `/user/liked`, `/user/saved` or `/user/feed` does not announce the next one.
+ *
  * Still placeholders, since nobody has recorded them: the rows of `/user/collections`, the grid of
- * `/c/<id>`, and `/user/following`. They exist for the dev capture to read.
+ * `/c/<id>`, and `/user/following`, which exists only for the dev capture to read.
  */
 
 import { createReadStream, statSync } from "node:fs";
@@ -35,7 +39,7 @@ const PAGE_COUNT = 3;
 const PHOTO_PAGE_COUNT = 9;
 const INTERNAL_ID_BASE = 7_000_000;
 const USER_NUMBER_BASE = 1_000_000;
-/** Whose account a logged-in visitor uses. The page of this creator is their own. */
+/** Whose account a logged-in visitor uses at first. The page of this creator is their own. */
 const OWN_NAME = "creator-00";
 const CREATOR_COUNT = 12;
 const WORDS = ["sunrise", "harbor", "meadow", "lantern", "granite", "willow", "orbit", "pebble"];
@@ -52,7 +56,6 @@ const STATIC_FILES = {
     "/* Words Erome's scripts would use: collection_row album_id success added removed */",
   ],
 };
-const ACCOUNT_LISTS = ["/user/liked", "/user/saved", "/user/feed", "/user/following"];
 
 /** The clip files of an album's first, second and third clip, and how the page announces them. */
 const ALBUM_CLIPS = [
@@ -147,10 +150,10 @@ const followContent = (isOn) =>
   isOn ? `${icon("fas-fa-check", "pink")} Following` : `${icon("fas-fa-plus")} Follow`;
 
 /** The visitor's own profile has no such button, and a guest's asks for an account. */
-function followButton(name, { isGuest, follows }) {
+function followButton(name, { isGuest, follows, own }) {
   if (isGuest)
     return `<button class="btn btn-pink" ${NEED_ACCOUNT}>${followContent(false)}</button>`;
-  if (name === OWN_NAME) return "";
+  if (name === own) return "";
   const number = userNumber(name);
   const isOn = follows.has(number);
   const state = isOn ? "btn-grey user-unfollow" : "btn-pink user-follow";
@@ -175,7 +178,7 @@ function ageNotice(url, isAccepted) {
   return `<div id="disclaimer" style="position:fixed;inset:0;background:#fff"><button class="enter" onclick="fetch('/user/disclaimer',{method:'POST'}).then(()=>${clear})">Enter</button></div>`;
 }
 
-function layout({ title, head = "", body, guest }) {
+function layout({ title, head = "", body, guest, own = OWN_NAME }) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -184,7 +187,7 @@ function layout({ title, head = "", body, guest }) {
 <link rel="stylesheet" href="/css/app.css?v=1"><script src="/js/main.js?v=1" defer></script>
 </head><body>
 <nav id="navbar"><a href="/explore">Explore</a> <a href="/explore/new">New</a>
-${guest ? `<a id="nav-sign-in" href="/user/login">Sign in</a>` : `<a href="/user/saved">Saved</a> <a id="nav-right" href="/${OWN_NAME}">${icon("fas-fa-circle-user")}</a>`}
+${guest ? `<a id="nav-sign-in" href="/user/login">Sign in</a>` : `<a href="/user/saved">Saved</a> <a id="nav-right" href="/${own}">${icon("fas-fa-circle-user")}</a>`}
 <form action="/search" method="GET"><input name="q"></form></nav>
 <div id="page">${body}</div>
 <div id="dialogModal" class="modal"></div><div id="needAccount" class="modal"></div>
@@ -192,7 +195,7 @@ ${guest ? `<a id="nav-sign-in" href="/user/login">Sign in</a>` : `<a href="/user
 }
 
 /** Erome leaves the grid out altogether when a list is empty; its tabs stay. */
-function listPage(url, { isAccepted, isGuest }, options) {
+function listPage(url, { isAccepted, isGuest, own }, options) {
   const { title, path, entries, byline, kind } = options;
   const { pageCount = PAGE_COUNT, top = "", extraClass = "" } = options;
   const page = Number(url.searchParams.get("page") ?? "1");
@@ -209,40 +212,87 @@ function listPage(url, { isAccepted, isGuest }, options) {
     title,
     head,
     guest: isGuest,
+    own,
     body: `${ageNotice(url, isAccepted)}${top}${tabs(kind)}${listed.length > 0 ? grid : "<p>No results</p>"}`,
   });
 }
 
-/** Erome's own lists have more cards; what matters is that they are plain grids. */
-function accountList(url, offset, top = "") {
+const SAVED_TABS = ["/user/saved", "/user/collections"];
+const savedTabs = (path) =>
+  `<div id="tabs">${SAVED_TABS.map((href) => `<a class="menu-tab${href === path ? " selected" : ""}" href="${href}">Tab</a>`).join("")}</div>`;
+
+const entriesOf = (ids) => [...ids].reverse().map((id) => album(Number(id.slice(2))));
+
+/** One page of a list, the latest first. An empty page has no grid. */
+function accountPage(url, state, { top = "", entries, repostedBy = () => null }) {
   const page = Number(url.searchParams.get("page") ?? "1");
-  const next = `${url.pathname}?page=${page + 1}`;
-  const head = page < PAGE_COUNT ? `\n<link rel="next" href="${next}">` : "";
-  const cards = albumsFor(offset, page)
-    .slice(0, 4)
-    .map((entry) => card(entry, "full"))
-    .join("\n");
-  const body = `${top}<div id="albums" class="page-content row">\n${cards}\n</div>`;
-  return layout({ title: "Mine", head, body });
+  const listed = entries.slice((page - 1) * CARDS_PER_PAGE, page * CARDS_PER_PAGE);
+  const cards = listed.map((entry) => {
+    const by = repostedBy(entry);
+    const note = by && `<div class="album-user">${icon("fas-fa-retweet")} ${by}</div>`;
+    const html = card(entry, "full");
+    return note
+      ? html.replace('<span class="album-user">', `${note}<span class="album-user">`)
+      : html;
+  });
+  const grid = `<div id="albums" class="page-content row">\n${cards.join("\n")}\n</div>`;
+  const body = `${top}${listed.length > 0 ? grid : "<p>Nothing here</p>"}`;
+  return layout({ title: "Mine", body, own: state.own });
 }
 
-function collectionsPage(collections) {
+/** Two posts of everyone the visitor follows, and one that a creator among them reposted. */
+function feedPage(url, state) {
+  const numbers = [...state.follows].map((number) => number - USER_NUMBER_BASE);
+  const posts = numbers.flatMap((number) => [number + 11, number + 23].map(album));
+  const [first] = numbers;
+  const shared = first === undefined ? [] : [album(first + 12)];
+  const repostedBy = (entry) => (shared.includes(entry) ? creatorName(first - 1) : null);
+  const top = `<div id="tabs"><a class="menu-tab selected" href="/user/feed">Tab</a></div>`;
+  return accountPage(url, state, { top, entries: [...posts, ...shared], repostedBy });
+}
+
+function collectionsPage({ collections, own }) {
   const rows = collections.map(
-    ({ id, name }) =>
-      `<div class="collection_row" id="collection_${id}" data-id="${id}"><a href="/c/${id}">${escapeHtml(name)}</a></div>`,
+    ({ id, name, albums }) =>
+      `<div class="collection_row" id="collection_${id}" data-id="${id}"><a href="/c/${id}"><img src="/thumb/${id}.svg" alt=""><span>${albums.size}</span></a><a href="/c/${id}">${escapeHtml(name)}</a></div>`,
   );
   const links = `<a href="/user/logout">Log out</a> <a href="/user/following">Following</a>`;
-  return layout({ title: "Collections", body: `${links}\n${rows.join("\n")}` });
+  const body = `${links}\n${savedTabs("/user/collections")}\n${rows.join("\n")}`;
+  return layout({ title: "Collections", body, own });
 }
 
+/** Erome's Saved list holds albums of collections and others alike. */
+const savedBy = ({ saves, collections }) =>
+  new Set([...saves, ...collections.flatMap(({ albums }) => [...albums])]);
+
 /** The account pages, which only a logged-in visitor has. */
-function handleAccount(url, response, { collections, isGuest }) {
+function handleAccount(url, response, state) {
   const path = url.pathname;
-  const collection = /^\/c\/(\w+)$/.exec(path);
-  if (path !== "/user/collections" && !collection && !ACCOUNT_LISTS.includes(path)) return false;
+  const { collections, likes, isGuest } = state;
+  const id = /^\/c\/(\w+)$/.exec(path)?.[1];
+  const collection = collections.find((entry) => entry.id === id);
+  const saved = savedBy(state);
+  const pages = {
+    "/user/collections": () => collectionsPage(state),
+    "/user/liked": () => accountPage(url, state, { entries: entriesOf(likes) }),
+    "/user/saved": () =>
+      accountPage(url, state, { top: savedTabs(path), entries: entriesOf(saved) }),
+    "/user/feed": () => feedPage(url, state),
+    "/user/following": () => feedPage(url, state),
+  };
+  const show = collection
+    ? () => accountPage(url, state, { entries: entriesOf(collection.albums) })
+    : pages[path];
+  if (!show && !id) return false;
   if (isGuest) return response.writeHead(302, { location: "/" }).end();
-  if (path === "/user/collections") return html(response, 200, collectionsPage(collections));
-  return html(response, 200, accountList(url, collection ? 800 : 900));
+  if (!show) {
+    return html(
+      response,
+      404,
+      layout({ title: "Not found", body: "<h1>404</h1>", own: state.own }),
+    );
+  }
+  return html(response, 200, show());
 }
 
 const personLinks = (name) =>
@@ -312,7 +362,7 @@ function albumPage(url, index, state) {
     .join(" ");
   const save = isGuest
     ? `<button class="btn btn-grey" id="album-${entry.id}" ${NEED_ACCOUNT}>${icon("far-fa-bookmark")}</button>`
-    : `<button class="btn btn-grey save-collection" id="save-collection-${entry.id}">${icon("far-fa-bookmark")}</button>`;
+    : `<button class="btn btn-grey save-collection" id="save-collection-${entry.id}">${savedBy(state).has(entry.id) ? icon("fas-fa-bookmark", "pink") : icon("far-fa-bookmark")}</button>`;
   // Assumed: the pages captured so far name reposters only in the Repost dialog.
   const reposts =
     isGuest || entry.reposters.length === 0
@@ -321,6 +371,7 @@ function albumPage(url, index, state) {
   return layout({
     title: entry.title,
     guest: isGuest,
+    own: state.own,
     body: `${ageNotice(url, isAccepted)}<div class="user-profile">${personLinks(entry.user)}${followButton(entry.user, state)}</div>
 <h1 class="album-title-page">${escapeHtml(entry.title)}</h1>
 ${save}
@@ -357,10 +408,10 @@ const DIALOGS = {
 };
 
 /** Pink makes a repost and grey takes it back. A guest is shown the pink one. */
-function repostDialog(id, { isGuest, reposts }) {
+function repostDialog(id, { isGuest, reposts, own }) {
   const { reposters } = album(Number(id.slice(2)));
   const isOn = !isGuest && reposts.has(id);
-  const names = [...(isOn ? [OWN_NAME] : []), ...reposters];
+  const names = [...(isOn ? [own] : []), ...reposters];
   const people = names.map((name) => `<div class="user-list-name">${personLinks(name)}</div>`);
   return `${dialogHead}<div class="modal-body"><button class="btn ${isOn ? "btn-grey" : "btn-pink"} repost" data-id="${id}">Repost</button><div class="reposts">${people.join("\n")}</div></div>`;
 }
@@ -533,12 +584,15 @@ function handlePage(url, response, state) {
     const creator = Number(profile[1].slice(-2));
     const tab = url.searchParams.get("t");
     const offset = tab === "reposts" ? 700 : 100;
+    const isOwnReposts = profile[1] === state.own && !state.isGuest && tab === "reposts";
     // Every sixth card of the "all" tab is a repost, which names its own creator.
     const isRepost = (entry) => tab === "reposts" || (tab !== "posts" && entry.index % 6 === 0);
     const entries = (page) =>
-      albumsFor(offset + creator * 10, page).map((entry) =>
-        isRepost(entry) ? entry : { ...entry, user: profile[1] },
-      );
+      isOwnReposts
+        ? entriesOf(state.reposts).slice((page - 1) * CARDS_PER_PAGE, page * CARDS_PER_PAGE)
+        : albumsFor(offset + creator * 10, page).map((entry) =>
+            isRepost(entry) ? entry : { ...entry, user: profile[1] },
+          );
     return html(
       response,
       200,
@@ -549,6 +603,7 @@ function handlePage(url, response, state) {
         top: profileHead(profile[1], state),
         byline: (entry) => (isRepost(entry) ? "repost" : "none"),
         entries,
+        ...(isOwnReposts ? { pageCount: Math.ceil(state.reposts.size / CARDS_PER_PAGE) } : {}),
         extraClass: " user-profile",
       }),
     );
@@ -589,6 +644,13 @@ async function route(request, response, context) {
       "<!doctype html><html><head><title>Please wait a few moments</title></head><body></body></html>",
     );
   }
+  if (fail === "unreadable") {
+    return html(
+      response,
+      200,
+      layout({ title: "New", body: "<main>New</main>", own: context.own }),
+    );
+  }
   const path = url.pathname;
   const clip = /^\/media\/(clip-[1-5]\.mp4)$/.exec(path);
   if (clip) return serveClip(request, response, clip[1], origin);
@@ -616,6 +678,7 @@ export function startMockServer(port = 0) {
     const context = {
       origin: "",
       collections: COLLECTIONS.map((entry) => ({ ...entry, albums: new Set() })),
+      saves: new Set(),
       likes: new Set(),
       reposts: new Set(),
       follows: new Set(),
@@ -623,6 +686,7 @@ export function startMockServer(port = 0) {
       requests: [],
       armed: [],
       isGuest: false,
+      own: OWN_NAME,
     };
     const server = createServer((request, response) => {
       route(request, response, context).catch((error) => {
@@ -641,6 +705,16 @@ export function startMockServer(port = 0) {
         failNext: (prefix, mode) => context.armed.push({ prefix, mode }),
         setGuest: (isGuest) => {
           context.isGuest = isGuest;
+        },
+        setAccount: (name) => {
+          context.own = name;
+        },
+        account: {
+          collections: context.collections,
+          saves: context.saves,
+          likes: context.likes,
+          reposts: context.reposts,
+          follows: context.follows,
         },
         removeAlbum: (id) => context.removed.add(id),
         close: () =>

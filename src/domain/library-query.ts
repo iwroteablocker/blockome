@@ -1,13 +1,15 @@
-/** Picks album ids from the library: Erome's cached collections, local ones and tagged albums. */
+/** Picks album ids from the library: its collections, likes, reposts and tagged albums. */
 
 import { shuffled } from "./queue";
 import { normalizeText } from "./rules";
 import { MARK } from "./schema";
 import type { EromeCache, Library, Mark } from "./schema";
+import type { AccountList } from "./sync";
 
 /** Every given condition must hold; an empty filter picks the whole library. */
 export type LibraryFilter = {
   collection?: { on: "device" | "erome"; id: string };
+  list?: AccountList;
   tag?: string;
   creator?: string;
   /** Only albums by creators the user starred. */
@@ -26,7 +28,9 @@ export type LibraryView = {
   markOf: (albumId: string) => Mark | undefined;
 };
 
-function candidates({ library, erome }: LibraryView, on: LibraryFilter["collection"]): string[] {
+function candidates({ library, erome }: LibraryView, filter: LibraryFilter): string[] {
+  const { list, collection: on } = filter;
+  if (list) return library[list] ?? [];
   if (on?.on === "device") {
     return library.collections.find((entry) => entry.id === on.id)?.albums ?? [];
   }
@@ -54,7 +58,7 @@ export function selectAlbums(
   const starred = new Set(starredCreators.map(normalizeText).filter(Boolean));
   const tag = filter.tag === undefined ? null : normalizeText(filter.tag);
   const creator = filter.creator === undefined ? null : normalizeText(filter.creator);
-  const selected = candidates(view, filter.collection).filter((albumId) => {
+  const selected = candidates(view, filter).filter((albumId) => {
     const meta = albumMeta[albumId];
     const by = normalizeText(meta?.creator);
     if (tag !== null && !albumTags[albumId]?.includes(tag)) return false;

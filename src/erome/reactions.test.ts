@@ -55,12 +55,12 @@ describe("accountOf", () => {
 describe("Like", () => {
   it("has its own endpoint for each way, and the album's page shows it", async () => {
     expect(await reacting().react(ALBUM, "like", true, TOKEN)).toEqual({ kind: "ok", isOn: true });
-    expect(parseReactions(await page(`/a/${ALBUM}`))).toEqual({ like: true, repost: false });
+    expect(parseReactions(await page(`/a/${ALBUM}`))).toMatchObject({ like: true, repost: false });
     expect(await reacting().react(ALBUM, "like", false, TOKEN)).toEqual({
       kind: "ok",
       isOn: false,
     });
-    expect(parseReactions(await page(`/a/${ALBUM}`))).toEqual({ like: false, repost: false });
+    expect(parseReactions(await page(`/a/${ALBUM}`))).toMatchObject({ like: false, repost: false });
     expect(mock.requests.filter((line) => !line.startsWith("GET"))).toEqual([
       `POST /album/like/${ALBUM}`,
       `POST /album/unlike/${ALBUM}`,
@@ -87,7 +87,7 @@ describe("Repost", () => {
     expect(await repost(true)).toEqual({ kind: "ok", isOn: true });
     expect(await repost(true)).toEqual({ kind: "ok", isOn: true });
     expect(posts()).toEqual(["POST /album/repost"]);
-    expect(parseReactions(await page(`/a/${ALBUM}`))).toEqual({ like: false, repost: true });
+    expect(parseReactions(await page(`/a/${ALBUM}`))).toMatchObject({ like: false, repost: true });
     expect(await repost(false)).toEqual({ kind: "ok", isOn: false });
     expect(posts()).toHaveLength(2);
   });

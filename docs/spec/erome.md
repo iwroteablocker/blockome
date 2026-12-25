@@ -16,8 +16,8 @@ Structure only: recorded logged out on 2026-12-21 and 2026-12-22 from public pag
 | `/<user>`                  | Profile. Tabs: all, `?t=posts`, `?t=reposts`.                                                                       |
 | `/a/<id>`                  | Album. A removed album answers 410.                                                                                 |
 
-| `/user/feed`, `/user/liked`, `/user/saved` | The visitor's own lists, logged in only: the usual card grid. The feed marks a repost with `div.album-user` holding `svg-fas-fa-retweet`, beside the uploader's `span.album-user`. |
-| `/user/collections` | The visitor's collections, linked as a tab of `/user/saved`. **Its rows are not recorded.** `/c/<id>` is one collection, `/c/<id>/edit` its editor. |
+| `/user/feed`, `/user/liked`, `/user/saved` | The visitor's own lists, logged in only: the usual card grid, 36 cards a page. **A full page has no `<link rel="next">`**, unlike a profile, so the client counts on with `?page=N` until a page has nothing new. The feed marks a repost with `div.album-user` holding `svg-fas-fa-retweet`, beside the uploader's `span.album-user`. |
+| `/user/collections` | The visitor's collections, linked as a tab of `/user/saved`. **Its rows are not recorded**: the client reads links to `/c/<id>`, and falls back to a Save dialog where a row has no clear name. `/c/<id>` is one collection, **assumed** to be the usual card grid, `/c/<id>/edit` its editor. |
 | `/user/edit`, `/user/upload`, `/user/notifications`, `/chat/messages`, `/s/<page>`, `/o/<code>`, `/version/<name>` | Account, messages, info pages, advertising redirects, orientation switch. |
 
 **`/collections` is not a site page**: it is the profile of a user with that name, and reads as one.
@@ -56,6 +56,7 @@ Every change is a `POST` with `X-CSRF-TOKEN`; a stale token is expected to give 
 
 ## Save
 
+- On an album page the button is `.save-collection` whether or not the album is saved; its icon is `svg-far-fa-bookmark` when it is not and `svg-fas-fa-bookmark.pink` when it is.
 - `button#save-collection-<id>.save-collection` on an album page loads `GET /collections/modal/save/<id>`. **Opening that dialog most likely saves the album by itself**: Erome's script marks the button as saved before anything else is pressed, and the dialog comes with an Unsave button. So opening block-ome's Save sheet, which reads the dialog, is likely to put the album in `/user/saved`. Not confirmed by a request.
 - The dialog: `button#save-collection-<id>.unsave-collection`, `button.new-collection[data-album=<id>]`, then `div.reposts` with one `div.form-group > div.checkbox > label` per collection. The label's text is the name; in it `input.checkbox-collection[data-collection=<10 letters and digits>][data-album=<number>]`, `checked` where the album is in it.
 - A change posts `POST /c/<collection>/add-album` with body `album_id=<number>`, answered `{ status: "added" | "removed" }`. **It is a toggle**: the request carries no desired state. Never retry it blind; re-read the dialog.
@@ -82,6 +83,8 @@ On a profile the button is in `div#user`, on an album page in `div.user-profile`
 | ------------- | ----------------------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------- |
 | Not following | `button.btn-pink.user-follow.user-follow-<number>[data-id=<number>]`, `svg-fas-fa-plus`         | `POST /user/follow/<number>`   | `{ status, content: <svg-fas-fa-check.pink and a word> }` |
 | Following     | `button.btn-grey.user-unfollow.user-follow-<number>[data-id=<number>]`, `svg-fas-fa-check.pink` | `POST /user/unfollow/<number>` | `{ status, content: <svg-fas-fa-plus and a word> }`       |
+
+The feed shows posts of followed creators; the client takes the uploader of every card without a repost line as followed.
 
 Still to capture: the rows of `/user/collections` and the grid of `/c/<id>`, a list of followed creators if there is one, and an album page loaded after it was reposted.
 

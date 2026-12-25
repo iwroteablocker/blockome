@@ -6,6 +6,8 @@ import type { Frame } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import realStorage from "../src/background/testdata/v8-storage.json";
 import { censoredLabel } from "../src/dev/censor";
+import { createRule } from "../src/domain/rules";
+import type { RuleInput } from "../src/domain/rules";
 import {
   ARTIFACTS,
   builtExtension,
@@ -24,6 +26,21 @@ let admin: Frame;
 
 const storage = <T>(key: string) =>
   admin.evaluate(async (name) => (await browser.storage.local.get(name))[name], key) as Promise<T>;
+
+const ruleIds = async () =>
+  (await storage<{ rules: { id: string }[] }>("bo:rules")).rules.map((rule) => rule.id);
+
+const view = (name: "Block" | "Highlight") =>
+  admin
+    .getByRole("group", { name: "Rules shown" })
+    .getByRole("button", { name: new RegExp(`^${name}`) });
+const kinds = () => admin.getByRole("group", { name: "Kind of rule" }).getByRole("button");
+const group = (name: string) => kinds().filter({ hasText: name });
+const field = (name: string) => admin.getByRole("textbox", { name, exact: true });
+const submit = () => admin.locator(".bo-rule-form button");
+const chips = () => admin.locator(".bo-rule-chip");
+
+const overflow = () => admin.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 
 async function screenshot(name: string) {
   mkdirSync(ARTIFACTS, { recursive: true });
@@ -87,18 +104,18 @@ describe("dev extension", () => {
 
 describe("rules", () => {
   it("adds rules through the store and shows them censored", async () => {
-    await admin.getByRole("textbox", { name: "Creator", exact: true }).fill("creator-03");
-    await admin.getByRole("button", { name: "Add rule" }).click();
-    await admin.getByRole("button", { name: "Highlight" }).first().click();
-    await admin.getByLabel("Match").selectOption("word");
-    await admin.getByRole("textbox", { name: "Word", exact: true }).fill("Lantern");
-    await admin.getByRole("button", { name: "Add rule" }).click();
+    await group("Creators").click();
+    await field("Find or block a creator").fill("@Creator-03");
+    await submit().click();
+    await admin.getByText(`@${censoredLabel("creator", "creator-03")}`, { exact: true }).waitFor();
+    await view("Highlight").click();
+    await group("Words").click();
+    await field("Find or highlight a word").fill("Lantern");
+    await submit().click();
+    await admin.getByText(censoredLabel("word", "lantern"), { exact: true }).waitFor();
 
-    await admin.getByText(`@${censoredLabel("creator", "creator-03")}`).waitFor();
-    await admin.getByText(`"${censoredLabel("word", "lantern")}"`).waitFor();
     expect(await admin.getByText("@creator-03").count()).toBe(0);
-    const rules = await storage<{ rules: { id: string }[] }>("bo:rules");
-    expect(rules.rules.map((rule) => rule.id)).toEqual([
+    expect(await ruleIds()).toEqual([
       "block:user:creator-03",
       "highlight:word:titleAndUser:lantern",
     ]);
@@ -106,12 +123,14 @@ describe("rules", () => {
   });
 
   it("removes a rule and undoes the removal", async () => {
-    await admin.getByRole("button", { name: "Remove rule" }).first().click();
-    await admin.getByText("Rule removed").waitFor();
-    expect((await storage<{ rules: unknown[] }>("bo:rules")).rules).toHaveLength(1);
+    await view("Block").click();
+    await group("Creators").click();
+    await admin.getByRole("button", { name: /^Unblock @creator-/ }).click();
+    await admin.getByText(/^Unblocked @creator-/).waitFor();
+    expect(await ruleIds()).toHaveLength(1);
     await admin.getByRole("button", { name: "Undo" }).click();
     await admin.getByText("Undone").waitFor();
-    expect((await storage<{ rules: unknown[] }>("bo:rules")).rules).toHaveLength(2);
+    expect(await ruleIds()).toHaveLength(2);
   });
 });
 
@@ -127,6 +146,7 @@ describe("settings", () => {
 
     await admin.getByRole("switch", { name: "Censored media and names" }).uncheck();
     await admin.getByRole("tab", { name: "Rules" }).click();
+    await group("Creators").click();
     await admin.getByText("@creator-03").waitFor();
     await admin.getByRole("tab", { name: "Settings" }).click();
     await admin.getByRole("switch", { name: "Censored media and names" }).check();
@@ -168,5 +188,113 @@ describe("backup", () => {
       ...realStorage.feedFilterConfig,
       history: realStorage.feedFilterHistory,
     });
+  });
+});
+
+describe("a long rule list", () => {
+  const LONG = "pebble".repeat(10);
+  /** Oldest first; the list shows newest first, so `pebble0` is on its last page. */
+  const inputs: RuleInput[] = [
+    ...Array.from({ length: 129 }, (_, at): RuleInput => {
+      return { kind: "block", on: "word", word: `pebble${at}`, scope: "title" };
+    }),
+    { kind: "block", on: "word", word: LONG, scope: "titleAndUser" },
+    { kind: "block", on: "user", user: "creator-05" },
+    { kind: "block", on: "userWord", user: "creator-03", word: "orbit" },
+    { kind: "block", on: "tag", tag: "harbor" },
+    { kind: "block", on: "album", albumId: "a1", title: `${LONG} ${LONG}` },
+    { kind: "highlight", on: "word", word: "lantern", scope: "title" },
+  ];
+  const rules = inputs.map((input, at) => createRule(input, at));
+
+  beforeAll(async () => {
+    await session.rdp.evalInBackground(
+      dev.id,
+      `browser.storage.local.set(${JSON.stringify({ "bo:rules": { rules } })})`,
+    );
+    admin = await openExtensionPage(session, ADMIN);
+  });
+
+  it("counts every group and pages a long one without sideways scrolling", async () => {
+    expect(await view("Block").textContent()).toBe("Block134");
+    expect(await view("Highlight").textContent()).toBe("Highlight1");
+    expect(await kinds().allTextContents()).toEqual([
+      "Words 130",
+      "Creators 2",
+      "Tags 1",
+      "Albums 1",
+    ]);
+    expect(await chips().count()).toBe(60);
+    const top = await chips()
+      .first()
+      .evaluate((chip) => chip.getBoundingClientRect().top);
+    expect(top).toBeLessThan(VIEWPORT.height / 2);
+    expect(await overflow()).toBe(0);
+    await screenshot("admin-rules-large-390.png");
+
+    await admin.getByText("Showing 60 of 130").waitFor();
+    await admin.getByRole("button", { name: "Show more" }).click();
+    await expect.poll(() => chips().count()).toBe(120);
+    await admin.getByRole("button", { name: "Show more" }).click();
+    await expect.poll(() => chips().count()).toBe(130);
+    expect(await admin.getByRole("button", { name: "Show more" }).count()).toBe(0);
+    const toolbar = await admin
+      .locator(".rules-toolbar")
+      .evaluate((bar) => bar.getBoundingClientRect().top);
+    expect(toolbar).toBe(0);
+  });
+
+  it("searches every rule at once and will not add one twice or a bare sign", async () => {
+    await admin.getByRole("tab", { name: "Settings" }).click();
+    await admin.getByRole("tab", { name: "Rules" }).click();
+    await field("Find or block a word").fill("#Pebble0");
+    await expect.poll(() => chips().count()).toBe(1);
+    expect(await submit().textContent()).toBe("Blocked");
+    expect(await submit().isDisabled()).toBe(true);
+    for (const bare of ["@", "#", " @# "]) {
+      await field("Find or block a word").fill(bare);
+      expect([bare, await submit().isDisabled()]).toEqual([bare, true]);
+    }
+    await field("Find or block a word").fill("orbit");
+    await expect
+      .poll(() => kinds().allTextContents())
+      .toEqual(["Words 0", "Creators 1", "Tags 0", "Albums 0"]);
+    expect(await submit().isDisabled()).toBe(false);
+  });
+
+  it("lists a creator plus word rule and a hidden album as rows, each undoable", async () => {
+    await field("Find or block a word").fill("");
+    await group("Creators").click();
+    expect(await chips().count()).toBe(1);
+    await admin.getByRole("button", { name: /^Unblock @creator-\d+ \+ "word-\d+"$/ }).click();
+    await expect.poll(async () => (await ruleIds()).length).toBe(134);
+    await admin.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(async () => (await ruleIds()).length).toBe(135);
+    await group("Albums").click();
+    await admin.getByRole("button", { name: /^Show Album \d+ again$/ }).click();
+    await expect.poll(async () => (await ruleIds()).length).toBe(134);
+    await admin.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(async () => (await ruleIds()).length).toBe(135);
+    expect(await overflow()).toBe(0);
+  });
+
+  it("adds a creator plus word rule and clears everything from More options", async () => {
+    await admin.getByText("More options").click();
+    const pair = admin.getByRole("form", { name: "Block a creator's title word" });
+    const add = pair.locator("button");
+    await field("Creator").fill("@creator-03");
+    await field("Title word").fill("Orbit");
+    expect([await add.textContent(), await add.isDisabled()]).toEqual(["Blocked", true]);
+    await field("Title word").fill("#");
+    expect(await add.isDisabled()).toBe(true);
+    await field("Title word").fill("meadow");
+    await add.click();
+    await expect.poll(ruleIds).toContain("block:userWord:creator-03|meadow");
+    expect(await overflow()).toBe(0);
+
+    await admin.getByRole("button", { name: "Clear all rules" }).click();
+    await expect.poll(ruleIds).toEqual([]);
+    await admin.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(async () => (await ruleIds()).length).toBe(136);
   });
 });

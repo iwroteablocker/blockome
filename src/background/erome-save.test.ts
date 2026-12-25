@@ -10,7 +10,6 @@ import { EMPTY_LIBRARY, KEYS } from "../domain/schema";
 import type { AlbumMeta, Library } from "../domain/schema";
 import { createCollectionsClient } from "../erome/collections";
 import type { CollectionsClient } from "../erome/collections";
-import { createFollowClient } from "../erome/follow";
 import { createReactionsClient } from "../erome/reactions";
 import type { Reaction } from "../erome/reactions";
 import type { SaveToggleRequest } from "../platform/messages";
@@ -480,30 +479,5 @@ describe("react", () => {
     expect(await react("like", true)).toEqual({ kind: "logged_out", isOn: null });
     expect(await react("repost", true)).toEqual({ kind: "logged_out", isOn: null });
     expect(libraryOf(data)).toMatchObject({ liked: [], reposted: [] });
-  });
-});
-
-describe("follow", () => {
-  const follow = (isFollowing: boolean, isStarred = isFollowing, csrfToken = TOKEN) =>
-    saver.follow(createFollowClient(deps()), {
-      creator: { name: "Creator-03", userId: "1000003" },
-      isFollowing,
-      isStarred,
-      csrfToken,
-    });
-  const starred = () => libraryOf(data).starredCreators;
-
-  it("moves the star with what Erome confirms, and an undo can leave it as it was", async () => {
-    expect(await follow(true)).toEqual({ kind: "ok", isFollowing: true });
-    expect(starred()).toEqual(["creator-03"]);
-    expect(await follow(false, true)).toEqual({ kind: "ok", isFollowing: false });
-    expect(starred()).toEqual(["creator-03"]);
-    await follow(false);
-    expect(starred()).toEqual([]);
-  });
-
-  it("leaves the star alone when Erome does not take it", async () => {
-    expect(await follow(true, true, "stale")).toMatchObject({ kind: "csrf_419" });
-    expect(starred()).toEqual([]);
   });
 });

@@ -270,8 +270,23 @@ describe("album pages", () => {
   });
 
   it("reads what the visitor did to the album, and nothing for a guest", async () => {
-    expect((await readAlbum("mk000003")).reactions).toEqual({ like: false, repost: false });
-    expect(await readAlbum("mk000003", "?as=guest")).not.toHaveProperty("reactions");
+    expect((await readAlbum("mk000003")).visitor).toEqual({
+      account: "creator-00",
+      reactions: { like: false, repost: false, save: false },
+      isFollowing: false,
+    });
+    expect(await readAlbum("mk000003", "?as=guest")).not.toHaveProperty("visitor");
+  });
+
+  it("tells a saved album by the bookmark's icon, as the button keeps its class", () => {
+    const saveOf = (icon: string) => {
+      const button = `<button class="save-collection"><svg class="svg-fa ${icon}"></svg></button>`;
+      const page = `<a id="nav-right" href="/creator-00"></a><h1 class="album-title-page">T</h1>`;
+      return parseAlbum(page + button).visitor?.reactions.save;
+    };
+    expect(saveOf("svg-far-fa-bookmark")).toBe(false);
+    expect(saveOf("svg-fas-fa-bookmark pink")).toBe(true);
+    expect(saveOf("svg-fas-fa-star")).toBeUndefined();
   });
 
   it("tells a removed album, the wait page and an unknown page apart", async () => {

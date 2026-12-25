@@ -59,9 +59,19 @@
 .bo-rule-form > svg {
   color: var(--bo-text-3);
 }
+/* Bare inside its pill on every page that draws it, not only where the shell resets inputs. */
 .bo-rule-form input {
   flex: 1;
+  min-width: 0;
   height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bo-text);
+  font: var(--bo-type-body);
+  font-size: 16px;
+  outline: none;
 }
 .bo .bo-rule-form button:disabled {
   color: var(--bo-text-3);

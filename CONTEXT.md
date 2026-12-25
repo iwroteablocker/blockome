@@ -38,7 +38,9 @@
 
 **Bridge** — the client for Erome's own Save, Like, Repost and Follow requests.
 
-**Follow** — Erome's own, which the creator may see. It brings a star with it; a star alone is the user's and stays on this device.
+**Follow** — Erome's own, which the creator may see. It brings a star with it. A star from before the first sync is private: it stays on this device until the user sends it.
+
+**Sync** — bringing the Erome account and this device in step. A **full** one reads everything and is started by the user; a **refresh** looks for what is new, once a day.
 
 **Collection** — a named group of saved albums, in one list whether Erome has it or not. The copy on the device is what the user sees; one that mirrors an Erome collection is kept in step with it.
 
@@ -50,7 +52,7 @@
 
 **Tag (own)** — the user's own label on an album, on this device only. Erome's tags are the uploader's.
 
-**Library** — the user's collections, own tags, pinned searches and starred creators.
+**Library** — the user's collections, likes and reposts, own tags, pinned searches and starred creators.
 
 **Op** — one typed change to stored state, applied by the background store, which returns its inverse for Undo.
 

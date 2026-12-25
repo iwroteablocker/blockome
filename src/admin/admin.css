@@ -78,43 +78,42 @@ select {
   color: inherit;
 }
 
-button,
+/*
+ * The page's own buttons, named by where they sit: the shared controls the Rules tab draws
+ * bring their own look and must not pick up this one.
+ */
+:is(.card, .tabs, .snackbar) button,
 .file-button {
   min-height: 44px;
   padding: 0 16px;
   border-radius: 10px;
   border: 1px solid var(--bo-line-strong);
   background: var(--bo-raised);
+  text-align: center;
   cursor: pointer;
 }
 
-button:disabled {
+:is(.card, .tabs, .snackbar) button:disabled {
   opacity: 0.5;
   cursor: default;
 }
 
-button.primary {
+.card button.primary {
   background: var(--bo-accent);
   border-color: var(--bo-accent);
   color: var(--bo-on-accent);
   font-weight: 600;
 }
 
-button.danger {
+.card button.danger {
   color: var(--bo-danger);
 }
 
-.text-button {
+.snackbar .text-button {
   border: 0;
   background: transparent;
   color: var(--bo-accent);
   font-weight: 600;
-}
-
-.icon-button {
-  width: 44px;
-  padding: 0;
-  flex: none;
 }
 
 .file-button {
@@ -131,15 +130,19 @@ button.danger {
   cursor: pointer;
 }
 
-input:not([type]),
-input[type="search"],
-select {
+.field input {
   width: 100%;
   min-height: 44px;
   padding: 0 12px;
   border-radius: 10px;
   border: 1px solid var(--bo-line-strong);
   background: var(--bo-canvas);
+}
+
+/* The shared reset drops the focus ring of inputs; on this page they keep it. */
+.bo .card input:focus-visible {
+  outline: 2px solid var(--bo-accent);
+  outline-offset: 2px;
 }
 
 input[type="color"] {
@@ -194,21 +197,58 @@ input[type="range"] {
   margin-bottom: 16px;
 }
 
-.tab,
+.tabs .tab,
 .segmented button {
   border: 0;
   background: transparent;
   color: var(--bo-text-2);
 }
 
-.tab.is-active,
+.tabs .tab.is-active,
 .segmented button[aria-pressed="true"] {
   background: var(--bo-raised);
   color: var(--bo-text);
   font-weight: 600;
 }
 
-.rule-list,
+/* The list's own toolbar takes the top of the screen, so here the tabs scroll away. */
+.page:has(.rules-toolbar) .tabs {
+  position: static;
+}
+
+.rules-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: -8px 0;
+  padding: 8px 0 4px;
+  background: var(--bo-canvas);
+}
+
+/* The shared lists bring the inset of a sheet; this page has its own. */
+.rules-list :is(.bo-chip-wrap, .bo-form-note, .bo-rule-row) {
+  padding-inline: 0;
+}
+
+.rules-list .bo-row-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rules-list .bo-row-text > small {
+  display: block;
+  color: var(--bo-text-2);
+  font: var(--bo-type-meta);
+}
+
+.rules-more summary {
+  padding: 10px 0;
+  color: var(--bo-text-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .snapshot-list {
   list-style: none;
   margin: 0;
@@ -216,20 +256,6 @@ input[type="range"] {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.rule {
-  display: flex;
-  align-items: center;
-  gap: var(--gap);
-  padding: 8px 8px 8px 12px;
-  border-radius: 10px;
-  background: var(--bo-canvas);
-  border-left: 3px solid var(--bo-danger);
-}
-
-.rule-highlight {
-  border-left-color: var(--bo-highlight);
 }
 
 .rule-text {
@@ -245,6 +271,7 @@ input[type="range"] {
 
 .snackbar {
   position: fixed;
+  z-index: 3;
   left: 16px;
   right: 16px;
   bottom: calc(16px + env(safe-area-inset-bottom));

@@ -123,18 +123,6 @@ export function isCreatorStarred(state: StorageState, name: string): boolean {
   return libraryOf(state).starredCreators.includes(normalizeText(name));
 }
 
-export function toggleStarredCreator(state: StorageState, name: string): Action {
-  const isStarred = isCreatorStarred(state, name);
-  return {
-    op: {
-      type: isStarred ? "libraryRemove" : "libraryAdd",
-      list: { kind: "starredCreators" },
-      items: [name],
-    },
-    text: isStarred ? "Star removed" : "Creator starred in your Library",
-  };
-}
-
 export function isTagPinned(state: StorageState, tag: string): boolean {
   return libraryOf(state).pinnedTags.includes(normalizeText(tag));
 }

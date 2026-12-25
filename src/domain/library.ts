@@ -2,6 +2,8 @@
 
 import { isDeviceOnly, markGone, rememberAlbum, wantAlbum } from "./collection-sync";
 import type { CollectionWant } from "./collection-sync";
+import { wantStar } from "./follow-sync";
+import type { StarWant } from "./follow-sync";
 import { sameMeta } from "./queue";
 import type { MetaEntry, PlacedRow } from "./queue";
 import { normalizeText } from "./rules";
@@ -37,7 +39,8 @@ export type LibraryOp =
   /** Adds what a page showed to the details of an album the library keeps. */
   | { type: "libraryRemember"; albumId: string; meta: AlbumMeta }
   | { type: "albumGone"; albumId: string }
-  | CollectionWant;
+  | CollectionWant
+  | StarWant;
 
 /** The new library and the op that undoes the change; `null` when nothing changed. */
 export type LibraryChange = { library: Library; inverse: LibraryOp } | null;
@@ -228,6 +231,8 @@ export function applyLibraryOp(library: Library, op: LibraryOp, now: number): Li
       return markGone(library, op.albumId, now);
     case "collectionWant":
       return wantAlbum(library, op);
+    case "starWant":
+      return wantStar(library, op);
   }
 }
 

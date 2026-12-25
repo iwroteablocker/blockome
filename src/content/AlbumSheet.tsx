@@ -44,7 +44,7 @@ function ChipList(
             key={text}
             kind={input.kind}
             text={labels.word(text)}
-            count={count}
+            detail={count}
             reach={counted(count, "album")}
             isOn={findRules(rulesOf(state), input).length > 0}
             onPress={() => {

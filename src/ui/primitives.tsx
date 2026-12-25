@@ -113,9 +113,9 @@ export function RuleChip(
   props: Press & {
     kind: keyof typeof RULE_VERBS;
     text: string;
-    /** How many albums on screen it covers; `reach` says the same in words. */
-    count: number;
-    reach: string;
+    /** Small print, such as how many albums on screen it covers; `reach` says it in words. */
+    detail?: number | string;
+    reach?: string;
     isOn: boolean;
   },
 ) {
@@ -125,13 +125,13 @@ export function RuleChip(
       type="button"
       class={`bo-rule-chip is-${props.kind}`}
       aria-pressed={props.isOn}
-      aria-label={`${props.isOn ? on : off} ${props.text}, ${props.reach}`}
+      aria-label={`${props.isOn ? on : off} ${props.text}${props.reach ? `, ${props.reach}` : ""}`}
       onClick={props.onPress}
     >
       <span>
         <Icon name={props.isOn ? "close" : icon} size={14} />
         <b>{props.text}</b>
-        <small>{props.count}</small>
+        {props.detail !== undefined && <small>{props.detail}</small>}
       </span>
     </button>
   );

@@ -16,7 +16,7 @@ Erome has great content. Its interface is horrible, especially on a phone, and e
 - **Block and highlight** by creator, title word, tag or single album. Blocked albums are hidden, or dimmed with the reason.
 - **Next Up** is a queue of albums and profiles. Add to it from any card, or import the Erome tabs you already have open by scanning them or pasting a tab list.
 - **Reel** plays albums fullscreen. Swipe up for the next clip; the next album follows.
-- **Library** holds your collections and tags on the device, with a backup file you can export and restore. When you are logged in, saves are also sent to your Erome collections.
+- **Library** holds your collections and tags on the device, with a backup file you can export and restore. When you are logged in, saves are also sent to your Erome collections, and **Sync with Erome** brings your collections, saved albums, likes, reposts and followed creators here.
 - **Raw** shows Erome's own page, with no rules and no block-ome layout.
 
 ## Screenshots
@@ -46,7 +46,8 @@ The album pictures are neutral placeholders (plain shapes), and the titles, crea
 - Two permissions: `storage` and `https://www.erome.com/*`.
 - It does not download Erome's photos or videos. If Erome deletes an album you saved, you keep its title, creator and tags, not the clips.
 - Filtering happens in your browser. Erome still serves its pages and sees your visits as it would without the extension, so this is not a privacy tool or a parental control.
-- Saving to an Erome account, Like, Repost and Follow use the requests Erome's own pages were recorded sending, but the extension's have not been confirmed on a live account yet. A save that does not reach Erome stays on your device. The list of reposters stays empty on the live site for now.
+- After the first sync, starring a creator also follows them on Erome, which they may see. The Library looks for changes on Erome once a day when you open it; a switch turns that off.
+- Syncing, saving to an Erome account, Like, Repost and Follow use the requests Erome's own pages were recorded sending, but the extension's have not been confirmed on a live account yet. A save that does not reach Erome stays on your device. The list of reposters stays empty on the live site for now.
 - Erome can change its pages at any time. When the extension cannot read a page, it shows Erome's own page and says why.
 
 block-ome is an independent project and is not affiliated with Erome.

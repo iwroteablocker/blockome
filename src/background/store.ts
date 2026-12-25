@@ -4,6 +4,7 @@ import { SCHEMA_VERSION } from "../config/tunables";
 import { applyOp, keysFor } from "../domain/ops";
 import type { Op, StorageState } from "../domain/ops";
 import { KEYS, LEGACY_KEYS } from "../domain/schema";
+import { createTurns } from "./in-turn";
 import { migrateV8, migratedStorage } from "./migrate-v8";
 
 /** The slice of `storage.local` the store needs; tests pass an in-memory fake. */
@@ -37,14 +38,8 @@ export type Store = {
  * migration run would overwrite. A migration that fails again fails the op unapplied.
  */
 export function createStore(area: StorageArea, now: () => number): Store {
-  let tail: Promise<unknown> = Promise.resolve();
+  const enqueue = createTurns();
   let isCurrent = false;
-
-  function enqueue<T>(task: () => Promise<T>): Promise<T> {
-    const run = tail.then(task);
-    tail = run.catch(() => undefined);
-    return run;
-  }
 
   async function read(keys: string[]): Promise<StorageState> {
     if (!isCurrent) await migrate();

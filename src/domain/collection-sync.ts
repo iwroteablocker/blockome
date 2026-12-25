@@ -47,7 +47,8 @@ export function isKept(library: Library, albumId: string): boolean {
     isSaved(library, albumId) ||
     albumId in library.albumTags ||
     library.liked.includes(albumId) ||
-    library.reposted.includes(albumId)
+    library.reposted.includes(albumId) ||
+    (library.saved?.includes(albumId) ?? false)
   );
 }
 
@@ -105,7 +106,11 @@ export function wantAlbum(library: Library, op: CollectionWant): LibraryChange {
 }
 
 /** Erome's word on one album: it settles a pending change it agrees with, and otherwise waits. */
-function settle(collection: LocalCollection, albumId: string, isHeld: boolean): LocalCollection {
+export function settle(
+  collection: LocalCollection,
+  albumId: string,
+  isHeld: boolean,
+): LocalCollection {
   const pending = collection.pending ?? [];
   const isWanted = collection.albums.includes(albumId);
   if (isWanted === isHeld) return withPending(collection, without(pending, albumId));
@@ -130,19 +135,17 @@ function link(collection: LocalCollection, eromeId: string, name: string): Local
 }
 
 /**
- * Brings the mirror up to date with a Save dialog, which says only for one album where it is
- * saved. A collection made here meets its Erome twin by name, unless it is to stay on the phone.
- * One the dialog leaves out stays as it is: it may be gone from Erome, but another account or a
- * page that changed looks the same. Returns `null` when nothing changed.
+ * Gives each of Erome's collections its mirror, new or known. A collection made here meets its
+ * Erome twin by name, unless it is to stay on the phone. One the rows leave out stays as it is: it
+ * may be gone from Erome, but another account or a page that changed looks the same.
  */
-export function mirrorDialog(
-  library: Library,
-  albumId: string,
-  dialog: SaveDialog,
+export function linkRows(
+  known: readonly LocalCollection[],
+  rows: readonly { id: string; name: string }[],
   now: number,
-): Library | null {
-  const collections = [...library.collections];
-  for (const { id: eromeId, name } of dialog.collections) {
+): LocalCollection[] {
+  const collections = [...known];
+  for (const { id: eromeId, name } of rows) {
     const id = mirrorId(eromeId);
     const isTwin = (entry: LocalCollection) =>
       entry.eromeId === undefined &&
@@ -150,11 +153,29 @@ export function mirrorDialog(
         (!isDeviceOnly(entry) && normalizeText(entry.name) === normalizeText(name)));
     let at = collections.findIndex((entry) => entry.eromeId === eromeId);
     if (at < 0) at = collections.findIndex(isTwin);
-    const known = collections[at] ?? { id, name, albums: [], createdAt: now };
-    const settled = settle(link(known, eromeId, name), albumId, dialog.savedIn.includes(eromeId));
-    if (at < 0) collections.push(settled);
-    else collections[at] = settled;
+    if (at < 0) at = collections.length;
+    const twin = collections[at] ?? { id, name, albums: [], createdAt: now };
+    collections[at] = link(twin, eromeId, name);
   }
+  return collections;
+}
+
+/**
+ * Brings the mirror up to date with a Save dialog, which names every collection but says only for
+ * one album where it is saved. Returns `null` when nothing changed.
+ */
+export function mirrorDialog(
+  library: Library,
+  albumId: string,
+  dialog: SaveDialog,
+  now: number,
+): Library | null {
+  const offered = new Set(dialog.collections.map(({ id }) => id));
+  const collections = linkRows(library.collections, dialog.collections, now).map((entry) =>
+    entry.eromeId !== undefined && offered.has(entry.eromeId)
+      ? settle(entry, albumId, dialog.savedIn.includes(entry.eromeId))
+      : entry,
+  );
   if (JSON.stringify(collections) === JSON.stringify(library.collections)) return null;
   return { ...library, collections };
 }
@@ -168,13 +189,17 @@ function withMember(items: string[], item: string, isMember: boolean | undefined
 export function mirrorReactions(
   library: Library,
   albumId: string,
-  { like, repost }: Reactions,
+  { like, repost, save }: Reactions,
 ): Library | null {
   const liked = withMember(library.liked, albumId, like);
   const reposted = withMember(library.reposted, albumId, repost);
-  if (liked === library.liked && reposted === library.reposted) return null;
-  return { ...library, liked, reposted };
+  const { saved: before = [] } = library;
+  const saved = withMember(before, albumId, save);
+  const isSame = liked === library.liked && reposted === library.reposted && saved === before;
+  return isSame ? null : { ...library, liked, reposted, ...(saved === before ? {} : { saved }) };
 }
+
+const NO_META: AlbumMeta = { title: "", creator: "", videos: 0, images: 0 };
 
 function metaChange(library: Library, albumId: string, next: AlbumMeta): LibraryChange {
   const current = library.albumMeta[albumId] ?? null;
@@ -185,10 +210,9 @@ function metaChange(library: Library, albumId: string, next: AlbumMeta): Library
   };
 }
 
-/** Fills in what a page showed of a kept album. A page that shows it proves it still exists. */
-export function rememberAlbum(library: Library, albumId: string, seen: AlbumMeta): LibraryChange {
-  if (!isKept(library, albumId)) return null;
-  const known = library.albumMeta[albumId] ?? seen;
+/** What is known of an album with what a page showed of it, which proves that it still exists. */
+export function mergedMeta(before: AlbumMeta | undefined, seen: AlbumMeta): AlbumMeta {
+  const known = before ?? seen;
   const hasCounts = seen.videos + seen.images > 0;
   const next: AlbumMeta = {
     ...known,
@@ -199,13 +223,19 @@ export function rememberAlbum(library: Library, albumId: string, seen: AlbumMeta
     images: hasCounts ? seen.images : known.images,
   };
   delete next.goneAt;
-  return metaChange(library, albumId, next);
+  return next;
+}
+
+/** Fills in what a page showed of a kept album. */
+export function rememberAlbum(library: Library, albumId: string, seen: AlbumMeta): LibraryChange {
+  if (!isKept(library, albumId)) return null;
+  return metaChange(library, albumId, mergedMeta(library.albumMeta[albumId], seen));
 }
 
 /** Marks a kept album Erome has removed. Everything else known about it stays. */
 export function markGone(library: Library, albumId: string, now: number): LibraryChange {
   if (!isKept(library, albumId) || isGone(library, albumId)) return null;
-  const known = library.albumMeta[albumId] ?? { title: "", creator: "", videos: 0, images: 0 };
+  const known = library.albumMeta[albumId] ?? NO_META;
   return metaChange(library, albumId, { ...known, goneAt: now });
 }
 

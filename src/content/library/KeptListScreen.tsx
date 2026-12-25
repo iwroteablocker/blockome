@@ -1,7 +1,6 @@
-/** One collection or tag of the Library as a grid, albums Erome has removed included. */
+/** One shelf of the Library as a grid, albums Erome has removed included. */
 
 import { collectionState, isDeviceOnly } from "../../domain/collection-sync";
-import type { LibraryFilter } from "../../domain/library-query";
 import { libraryOf } from "../../domain/ops";
 import { sendOp } from "../../platform/messages";
 import { Button, EmptyState, IconButton, SyncBadge } from "../../ui/primitives";
@@ -13,16 +12,10 @@ import { shuffleIntoQueue } from "./shuffle";
 import { useSending } from "./use-sending";
 
 export function KeptListScreen({ shell, kept }: { shell: Shell; kept: KeptList }) {
-  const { title, collection, views } = kept;
-  const { place } = shell;
+  const { title, collection, views, filter } = kept;
   const { isSending, send } = useSending(shell);
   const first = views.find(canPlay)?.card.id;
   const isAllGone = views.length > 0 && views.every((view) => view.isGone);
-  const filter: LibraryFilter | null = collection
-    ? { collection: { on: "device", id: collection.id } }
-    : place?.kind === "tag"
-      ? { tag: place.tag }
-      : null;
 
   /** Only a collection Erome does not have: any other would be back with its next Save dialog. */
   const deleteCollection = (id: string) => {
@@ -86,7 +79,7 @@ export function KeptListScreen({ shell, kept }: { shell: Shell; kept: KeptList }
           <Button
             icon="shuffle"
             isDisabled={first === undefined}
-            onPress={() => filter && void shuffleIntoQueue(shell, filter)}
+            onPress={() => void shuffleIntoQueue(shell, filter)}
           >
             Shuffle into Next Up
           </Button>
@@ -94,7 +87,14 @@ export function KeptListScreen({ shell, kept }: { shell: Shell; kept: KeptList }
       )}
       <AlbumGrid shell={shell} owner={null} views={views} />
       {views.length === 0 && (
-        <EmptyState title="Empty for now" detail="Save an album here and it shows up." />
+        <EmptyState
+          title="Empty for now"
+          detail={
+            shell.place?.kind === "list"
+              ? "What you save, like or repost on Erome shows up here."
+              : "Save an album here and it shows up."
+          }
+        />
       )}
     </div>
   );

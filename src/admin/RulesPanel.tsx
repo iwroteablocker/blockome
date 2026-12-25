@@ -1,211 +1,155 @@
-/** Rule manager: add, search, filter and remove rules, each change undoable. */
+/** Rule manager: the Rules sheet's lists on the add-on's own page, plus what needs more room. */
 
-import { useState } from "preact/hooks";
-import { censoredRule } from "../dev/censor";
-import { createRule, describeRule } from "../domain/rules";
-import type { Rule, RuleInput, RuleKind } from "../domain/rules";
+import { useMemo, useState } from "preact/hooks";
+import { toggleRule } from "../content/actions";
+import { labelsFor } from "../content/labels";
+import { groupedRules, withoutSign } from "../content/rules/rule-groups";
+import type { RuleGroup } from "../content/rules/rule-groups";
+import { GroupChips, RuleField } from "../content/rules/RuleField";
+import { RuleList } from "../content/rules/RuleList";
+import type { RuleHost } from "../content/rules/RuleList";
+import { rulesOf } from "../domain/ops";
+import type { StorageState } from "../domain/ops";
+import { createRule, findRules } from "../domain/rules";
+import type { RuleInput, RuleKind } from "../domain/rules";
+import { Segmented } from "../ui/primitives";
 import type { RunOp } from "./App";
 
-type Target = "user" | "word" | "userWord" | "tag";
-type Filter = "all" | RuleKind;
+/** No list of albums is on this page, so rules say nothing about how many they cover. */
+const NO_ALBUMS = [] as const;
 
-/** Dev builds with censoring on show synthetic names instead of the user's rule text. */
-function ruleLabel(rule: Rule, censored: boolean): string {
-  return describeRule(__DEV__ && censored ? censoredRule(rule) : rule);
-}
-
-function scopeNote(rule: Rule): string {
-  switch (rule.on) {
-    case "user":
-      return "creator";
-    case "userWord":
-      return "creator + title word";
-    case "word":
-      return rule.scope === "titleAndUser" ? "title or username" : "title only";
-    case "tag":
-      return "tag, once the album has been opened";
-    case "album":
-      return "one album";
-  }
-}
-
-function AddRuleForm({ run }: { run: RunOp }) {
-  const [kind, setKind] = useState<RuleKind>("block");
-  const [target, setTarget] = useState<Target>("user");
+/** Creator plus title word: the one rule the field above the list cannot express. */
+function PairRuleForm({ host }: { host: RuleHost }) {
   const [user, setUser] = useState("");
   const [word, setWord] = useState("");
-  const [matchUsernames, setMatchUsernames] = useState(true);
-  const isBlockOnly = target === "userWord" || target === "tag";
-  const effectiveTarget = kind === "highlight" && isBlockOnly ? "user" : target;
-
-  function inputFor(): RuleInput {
-    if (effectiveTarget === "user") return { kind, on: "user", user };
-    if (effectiveTarget === "word") {
-      return { kind, on: "word", word, scope: matchUsernames ? "titleAndUser" : "title" };
-    }
-    if (effectiveTarget === "tag") return { kind: "block", on: "tag", tag: word };
-    return { kind: "block", on: "userWord", user, word };
-  }
+  const input: RuleInput = {
+    kind: "block",
+    on: "userWord",
+    user: withoutSign(user),
+    word: withoutSign(word),
+  };
+  const isEmpty = createRule(input, 0) === null;
+  const isKnown = findRules(rulesOf(host.state), input).length > 0;
 
   function submit(event: Event) {
     event.preventDefault();
-    const rule = createRule(inputFor(), Date.now());
-    if (!rule) return;
-    void run(
-      { type: "addRules", rules: [rule] },
-      `${kind === "block" ? "Block" : "Highlight"} rule added`,
-    );
+    const action = !isKnown && toggleRule(host.state, input, host.labels, NO_ALBUMS);
+    if (!action) return;
+    host.run(action);
     setUser("");
     setWord("");
   }
 
   return (
-    <form class="card stack" onSubmit={submit} aria-label="Add rule">
-      <div class="segmented" role="group" aria-label="Rule kind">
-        {(["block", "highlight"] as const).map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={kind === value}
-            onClick={() => setKind(value)}
-          >
-            {value === "block" ? "Block" : "Highlight"}
-          </button>
-        ))}
-      </div>
+    <form class="stack" onSubmit={submit} aria-label="Block a creator's title word">
+      <p class="muted">Block only the albums of one creator that have a word in their title.</p>
       <label class="field">
-        <span>Match</span>
-        <select
-          value={effectiveTarget}
-          onChange={(event) => setTarget(event.currentTarget.value as Target)}
-        >
-          <option value="user">Creator</option>
-          <option value="word">Word</option>
-          {kind === "block" && <option value="userWord">Creator + title word</option>}
-          {kind === "block" && <option value="tag">Tag</option>}
-        </select>
+        <span>Creator</span>
+        <input
+          value={user}
+          onInput={(event) => setUser(event.currentTarget.value)}
+          autocomplete="off"
+          autocapitalize="none"
+        />
       </label>
-      {(effectiveTarget === "user" || effectiveTarget === "userWord") && (
-        <label class="field">
-          <span>Creator</span>
-          <input
-            value={user}
-            onInput={(event) => setUser(event.currentTarget.value)}
-            autocomplete="off"
-            autocapitalize="none"
-          />
-        </label>
-      )}
-      {effectiveTarget !== "user" && (
-        <label class="field">
-          <span>{effectiveTarget === "tag" ? "Tag" : "Word"}</span>
-          <input
-            value={word}
-            onInput={(event) => setWord(event.currentTarget.value)}
-            autocomplete="off"
-            autocapitalize="none"
-          />
-        </label>
-      )}
-      {effectiveTarget === "word" && (
-        <label class="switch-row">
-          <span>Also match usernames</span>
-          <input
-            type="checkbox"
-            checked={matchUsernames}
-            onChange={(event) => setMatchUsernames(event.currentTarget.checked)}
-          />
-        </label>
-      )}
-      <button type="submit" class="primary">
-        Add rule
+      <label class="field">
+        <span>Title word</span>
+        <input
+          value={word}
+          onInput={(event) => setWord(event.currentTarget.value)}
+          autocomplete="off"
+          autocapitalize="none"
+        />
+      </label>
+      <button type="submit" class="primary" disabled={isEmpty || isKnown}>
+        {isKnown ? "Blocked" : "Block both"}
       </button>
     </form>
   );
 }
 
-export function RulesPanel(props: { rules: Rule[]; censored: boolean; run: RunOp }) {
-  const { rules, censored, run } = props;
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
-  const needle = query.trim().toLowerCase();
-  const visible = rules
-    .filter((rule) => filter === "all" || rule.kind === filter)
-    .filter((rule) => !needle || ruleLabel(rule, censored).toLowerCase().includes(needle))
-    .sort((left, right) => right.createdAt - left.createdAt);
+export function RulesPanel({ state, run }: { state: StorageState; run: RunOp }) {
+  const [kind, setKind] = useState<RuleKind>("block");
+  const [chosen, setChosen] = useState<RuleGroup>("word");
+  const [text, setText] = useState("");
+  const [matchUsernames, setMatchUsernames] = useState(true);
+  const rules = rulesOf(state);
+  const newest = useMemo(
+    () =>
+      [...rules].sort((left, right) => right.createdAt - left.createdAt).map((rule) => ({ rule })),
+    [rules],
+  );
+  const { group, groups, rules: shown } = groupedRules(newest, kind, chosen, text);
+  const totalOf = (wanted: RuleKind) => rules.filter((rule) => rule.kind === wanted).length;
+  const host: RuleHost = {
+    state,
+    labels: labelsFor(state),
+    run: (action) => void run(action.op, action.text ?? "Rules updated"),
+  };
+
+  const clearAll = () =>
+    void run(
+      {
+        type: "batch",
+        ops: [
+          { type: "snapshot", reason: "before clearing rules" },
+          { type: "setRules", rules: [] },
+        ],
+      },
+      "All rules cleared",
+    );
 
   return (
     <section class="stack" aria-label="Rules">
-      <AddRuleForm run={run} />
-      <div class="card stack">
-        <div class="row">
-          <h2>Rules</h2>
-          <span class="count">{rules.length}</span>
-        </div>
-        <input
-          type="search"
-          placeholder="Search rules"
-          aria-label="Search rules"
-          value={query}
-          onInput={(event) => setQuery(event.currentTarget.value)}
+      <div class="bo-rules-toolbar rules-toolbar">
+        <Segmented
+          label="Rules shown"
+          value={kind}
+          options={[
+            { value: "block", label: "Block", count: totalOf("block") },
+            { value: "highlight", label: "Highlight", count: totalOf("highlight") },
+          ]}
+          onChange={setKind}
         />
-        <div class="segmented" role="group" aria-label="Filter rules">
-          {(["all", "block", "highlight"] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={filter === value}
-              onClick={() => setFilter(value)}
-            >
-              {value === "all" ? "All" : value === "block" ? "Block" : "Highlight"}
-            </button>
-          ))}
-        </div>
-        {visible.length === 0 ? (
-          <p class="muted">{rules.length === 0 ? "No rules yet." : "No rules match."}</p>
-        ) : (
-          <ul class="rule-list">
-            {visible.map((rule) => (
-              <li key={rule.id} class={`rule rule-${rule.kind}`}>
-                <div class="rule-text">
-                  <strong>{ruleLabel(rule, censored)}</strong>
-                  <span class="muted">
-                    {rule.kind === "block" ? "Block" : "Highlight"} · {scopeNote(rule)}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  class="icon-button"
-                  aria-label="Remove rule"
-                  onClick={() => void run({ type: "removeRules", ids: [rule.id] }, "Rule removed")}
-                >
-                  ✕
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {rules.length > 0 && (
-          <button
-            type="button"
-            class="danger"
-            onClick={() =>
-              void run(
-                {
-                  type: "batch",
-                  ops: [
-                    { type: "snapshot", reason: "before clearing rules" },
-                    { type: "setRules", rules: [] },
-                  ],
-                },
-                "All rules cleared",
-              )
-            }
-          >
+        <GroupChips groups={groups} value={group} onChange={setChosen} />
+        <RuleField
+          shell={host}
+          albums={NO_ALBUMS}
+          kind={kind}
+          group={group}
+          text={text}
+          onText={setText}
+          scope={matchUsernames ? "titleAndUser" : "title"}
+        />
+      </div>
+      <div class="rules-list">
+        <RuleList
+          key={`${kind}:${group}`}
+          shell={host}
+          kind={kind}
+          group={group}
+          rules={shown}
+          isSearching={text.trim() !== ""}
+          hasPairRows
+        />
+      </div>
+      <details class="rules-more">
+        <summary>More options</summary>
+        <div class="card stack">
+          <label class="switch-row">
+            <span>Words added here also match usernames</span>
+            <input
+              type="checkbox"
+              checked={matchUsernames}
+              onChange={(event) => setMatchUsernames(event.currentTarget.checked)}
+            />
+          </label>
+          <PairRuleForm host={host} />
+          <button type="button" class="danger" disabled={rules.length === 0} onClick={clearAll}>
             Clear all rules
           </button>
-        )}
-      </div>
+        </div>
+      </details>
     </section>
   );
 }

@@ -5,6 +5,8 @@ import type { LibraryFilter } from "../domain/library-query";
 import type { Op } from "../domain/ops";
 import type { Placement } from "../domain/queue";
 import type { AlbumMeta } from "../domain/schema";
+import type { SyncMode, SyncTally } from "../domain/sync";
+import { accountOf } from "../erome/account";
 import type { SaveDialog } from "../erome/collections";
 import type { Creator, FollowResult } from "../erome/follow";
 import type { Reaction, ReactResult } from "../erome/reactions";
@@ -40,12 +42,17 @@ export type LibraryQueueRequest = {
   isShuffled: boolean;
   placement: Placement;
 };
-export type SaveReadRequest = { type: "bo:saveRead"; albumId: string };
+/**
+ * Who the page asking was served to. The background sends nothing to Erome for a library that
+ * mirrors someone else's account.
+ */
+type FromVisitor = { account?: string };
+export type SaveReadRequest = FromVisitor & { type: "bo:saveRead"; albumId: string };
 /**
  * `saved` is the state the user wants. `collectionId` is a collection's own id or that of the
  * Erome collection it mirrors. `csrfToken` comes from the page the user is on.
  */
-export type SaveToggleRequest = {
+export type SaveToggleRequest = FromVisitor & {
   type: "bo:saveToggle";
   albumId: string;
   collectionId: string;
@@ -54,7 +61,7 @@ export type SaveToggleRequest = {
   meta?: AlbumMeta;
 };
 /** Makes a collection holding this album, here at once and then on Erome. */
-export type SaveCreateRequest = {
+export type SaveCreateRequest = FromVisitor & {
   type: "bo:saveCreate";
   albumId: string;
   name: string;
@@ -62,8 +69,8 @@ export type SaveCreateRequest = {
   meta?: AlbumMeta;
 };
 /** Sends the oldest change Erome has not confirmed yet, one per request. */
-export type SaveSendRequest = { type: "bo:saveSend"; csrfToken: string };
-export type ReactRequest = {
+export type SaveSendRequest = FromVisitor & { type: "bo:saveSend"; csrfToken: string };
+export type ReactRequest = FromVisitor & {
   type: "bo:react";
   albumId: string;
   reaction: Reaction;
@@ -72,11 +79,25 @@ export type ReactRequest = {
   meta?: AlbumMeta;
 };
 /** `isStarred` is what becomes of the creator's star once Erome has confirmed. */
-export type FollowRequest = {
+export type FollowRequest = FromVisitor & {
   type: "bo:follow";
   creator: Creator;
   isFollowing: boolean;
   isStarred: boolean;
+  csrfToken: string;
+};
+/** Stars a creator or takes the star off, and once the account is synced, follows suit there. */
+export type StarRequest = FromVisitor & {
+  type: "bo:star";
+  name: string;
+  isStarred: boolean;
+  csrfToken: string;
+};
+/** One step of a sync. `isStart` begins a run, or goes on with one that stopped. */
+export type SyncRequest = FromVisitor & {
+  type: "bo:sync";
+  mode: SyncMode;
+  isStart: boolean;
   csrfToken: string;
 };
 export type AdminTab = "rules" | "settings" | "backup";
@@ -95,6 +116,8 @@ export type BackgroundRequest =
   | SaveSendRequest
   | ReactRequest
   | FollowRequest
+  | StarRequest
+  | SyncRequest
   | OpenAdminRequest;
 
 /**
@@ -128,6 +151,20 @@ export type SaveOutcome = {
 /** `ok` when the change was sent, or needed no sending; `left` counts what still waits. */
 export type SendResult = { kind: "ok" | FailureKind; left: number };
 
+/**
+ * How a star went. It holds on this device at once; `isFollowing` is what Erome holds now, `null`
+ * when unknown or not asked. `inverse` undoes the star here.
+ */
+export type StarOutcome = {
+  kind: "ok" | FailureKind;
+  isFollowing: boolean | null;
+  inverse: Op | null;
+};
+
+/** `more` asks for another step. After `stopped` or a failure the run waits for the user. */
+export type SyncStep =
+  { kind: "more" } | { kind: "stopped" | FailureKind } | { kind: "done"; tally: SyncTally };
+
 /** What the background page answers to each request; the catch answers whether it caught. */
 export type ResponseValue = {
   "bo:op": Op | null;
@@ -142,6 +179,8 @@ export type ResponseValue = {
   "bo:saveSend": SendResult;
   "bo:react": ReactResult;
   "bo:follow": FollowResult;
+  "bo:star": StarOutcome;
+  "bo:sync": SyncStep;
   "bo:openAdmin": true;
 };
 
@@ -160,6 +199,8 @@ const REQUEST_TYPES = new Set<unknown>([
   "bo:saveSend",
   "bo:react",
   "bo:follow",
+  "bo:star",
+  "bo:sync",
   "bo:openAdmin",
 ] satisfies BackgroundRequest["type"][]);
 
@@ -178,6 +219,11 @@ async function send<R extends BackgroundRequest>(request: R): Promise<ResponseVa
   >;
   if (!response.ok) throw new Error(response.error);
   return response.value;
+}
+
+function visitor(): FromVisitor {
+  const account = accountOf(document);
+  return account.kind === "in" ? { account: account.name } : {};
 }
 
 /** Sends an op to the background store and resolves to its inverse; sending that is Undo. */
@@ -214,32 +260,42 @@ export function queueLibrary(
 
 /** Reads the Save dialog Erome shows for an album. */
 export function readSaveDialog(albumId: string): Promise<EromeResult<SaveDialog>> {
-  return send({ type: "bo:saveRead", albumId });
+  return send({ type: "bo:saveRead", ...visitor(), albumId });
 }
 
 /** Puts an album in a collection or takes it out, here at once and then on Erome. */
 export function toggleSave(options: Omit<SaveToggleRequest, "type">): Promise<SaveOutcome> {
-  return send({ type: "bo:saveToggle", ...options });
+  return send({ type: "bo:saveToggle", ...visitor(), ...options });
 }
 
 /** Makes a collection holding an album. */
 export function saveToNew(options: Omit<SaveCreateRequest, "type">): Promise<SaveOutcome> {
-  return send({ type: "bo:saveCreate", ...options });
+  return send({ type: "bo:saveCreate", ...visitor(), ...options });
 }
 
 /** Sends one waiting change to Erome. */
 export function sendNextSave(csrfToken: string): Promise<SendResult> {
-  return send({ type: "bo:saveSend", csrfToken });
+  return send({ type: "bo:saveSend", ...visitor(), csrfToken });
 }
 
 /** Likes or reposts an album on Erome, or takes that back. */
 export function react(options: Omit<ReactRequest, "type">): Promise<ReactResult> {
-  return send({ type: "bo:react", ...options });
+  return send({ type: "bo:react", ...visitor(), ...options });
 }
 
 /** Follows a creator on Erome or stops following them, and keeps their star in step. */
 export function followCreator(options: Omit<FollowRequest, "type">): Promise<FollowResult> {
-  return send({ type: "bo:follow", ...options });
+  return send({ type: "bo:follow", ...visitor(), ...options });
+}
+
+/** Stars a creator here, or takes the star off, and follows suit on a synced account. */
+export function starCreator(options: Omit<StarRequest, "type">): Promise<StarOutcome> {
+  return send({ type: "bo:star", ...visitor(), ...options });
+}
+
+/** Has the background take one step of a sync, once Erome has had its pause. */
+export function syncStep(options: Omit<SyncRequest, "type">): Promise<SyncStep> {
+  return send({ type: "bo:sync", ...visitor(), ...options });
 }
 
 /** Opens the add-on's own page in a new tab. */

@@ -8,12 +8,15 @@ import { createRequester } from "./request";
 import type { EromeResult, FailureKind, RequestDeps } from "./request";
 
 export type Reaction = "like" | "repost";
-/** What the visitor did to an album. A missing one is unknown. */
-export type Reactions = Partial<Record<Reaction, boolean>>;
+/** What the visitor did to an album, saving it included. A missing one is unknown. */
+export type Reactions = Partial<Record<Reaction | "save", boolean>>;
 
 const LIKE = ".album-like[data-id]";
 const UNLIKE = ".album-unlike[data-id]";
 const REPOST = ".album-repost[data-id]";
+/** The button keeps its class either way; only the icon in it says whether the album is saved. */
+const SAVED_ICON = ".save-collection .svg-fas-fa-bookmark";
+const UNSAVED_ICON = ".save-collection .svg-far-fa-bookmark";
 const REPOST_ICON = ".svg-fas-fa-retweet";
 /** Erome's colour for "on". */
 const ON = "pink";
@@ -22,11 +25,8 @@ const DIALOG_BUTTON = "button.repost[data-id]";
 const TAKES_BACK = "btn-grey";
 const MAKES = "btn-pink";
 
-/**
- * How a change ended. `isOn` is what Erome holds now, `null` when unknown. `unreadable` means a
- * dialog block-ome does not know.
- */
-export type ReactResult = { kind: "ok" | "unreadable" | FailureKind; isOn: boolean | null };
+/** How a change ended. `isOn` is what Erome holds now, `null` when unknown. */
+export type ReactResult = { kind: "ok" | FailureKind; isOn: boolean | null };
 
 export type ReactionsClient = {
   /** Brings one reaction to the wanted state, and says so only once Erome has. */
@@ -54,6 +54,8 @@ export function parseReactions(page: Document): Reactions | null {
   const button = page.querySelector(REPOST);
   const isReposted = button && repostShownIn(button);
   if (isReposted !== null) reactions.repost = isReposted;
+  if (page.querySelector(SAVED_ICON)) reactions.save = true;
+  else if (page.querySelector(UNSAVED_ICON)) reactions.save = false;
   return Object.keys(reactions).length > 0 ? reactions : null;
 }
 
@@ -81,9 +83,7 @@ export function createReactionsClient(deps: RequestDeps): ReactionsClient {
     return { kind: sent.kind, isOn: shown ?? null };
   }
 
-  async function readRepost(
-    albumId: string,
-  ): Promise<EromeResult<boolean> | { kind: "unreadable" }> {
+  async function readRepost(albumId: string): Promise<EromeResult<boolean>> {
     const dialog = await get(`/album/repost/${encodeURIComponent(albumId)}`);
     if (dialog.kind !== "ok") return dialog;
     const value = parseRepostDialog(parse(dialog.value), albumId);

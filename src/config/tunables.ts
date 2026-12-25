@@ -14,6 +14,9 @@ export const MARKS_PER_SHARD_PER_STATE = 1000;
 /** Rolling safety copies of rules and settings taken before bulk changes. */
 export const SNAPSHOT_LIMIT = 5;
 
+/** A rule list shows this many at a time; typing searches them all. */
+export const RULE_PAGE_SIZE = 60;
+
 /** How long the undo snackbar stays on screen. */
 export const UNDO_WINDOW_MS = 6000;
 
@@ -31,6 +34,21 @@ export const SKIP_THRESHOLD_S = 8;
 
 /** Pause between two saves sent to Erome in a row. */
 export const SEND_PAUSE_MS = 1500;
+
+/** Least time between two requests of a sync with Erome, however many tabs drive it. */
+export const SYNC_GAP_MS = 3000;
+
+/** How long a sync leaves Erome alone after its wait page came up. */
+export const SYNC_PAUSE_MS = 15 * 60_000;
+
+/** The Library looks for what is new on Erome once in this time. */
+export const SYNC_REFRESH_MS = 24 * 60 * 60_000;
+
+/** Albums a full sync asks about one by one because a scan did not come across them. */
+export const SYNC_CHECK_LIMIT = 25;
+
+/** Pages of the feed, which has no end, read for the creators in it. */
+export const SYNC_FEED_PAGES = 10;
 
 /** Typing or pasting must rest this long before the links in the text are counted. */
 export const IMPORT_PREVIEW_DELAY_MS = 250;

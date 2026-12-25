@@ -2,7 +2,9 @@
 
 import { SNAPSHOT_LIMIT } from "../config/tunables";
 import type { Reactions } from "../erome/reactions";
-import { keepOnDevice, mirrorDialog, mirrorReactions } from "./collection-sync";
+import { applyMirrorOp } from "./account-mirror";
+import type { MirrorOp } from "./account-mirror";
+import { keepOnDevice, mirrorDialog } from "./collection-sync";
 import { applyEromeCacheOp } from "./erome-cache";
 import type { EromeCacheOp } from "./erome-cache";
 import { applyLibraryOp } from "./library";
@@ -35,6 +37,8 @@ import type {
   TagCache,
 } from "./schema";
 import type { Rule } from "./rules";
+import { areStarsLinked, EMPTY_SYNC, isOtherAccount } from "./sync";
+import type { SyncState } from "./sync";
 import { applyTagCacheOp } from "./tag-cache";
 import type { TagCacheOp } from "./tag-cache";
 
@@ -49,15 +53,22 @@ export type Op =
   | { type: "setLibrary"; library: Library }
   | { type: "snapshot"; reason: string }
   | { type: "setDev"; dev: DevState }
-  /** What Erome shows of an album. No inverse: taking a like back is a request to Erome. */
-  | { type: "mirrorReactions"; albumId: string; reactions: Reactions }
+  /** What a page served to `account` shows. It means nothing for another account's library. */
+  | { type: "mirrorVisit"; account: string; shown: VisitShown }
+  | { type: "setSync"; patch: Partial<SyncState> }
   | { type: "batch"; ops: Op[] }
   | LibraryOp
+  | MirrorOp
   | EromeCacheOp
   | TagCacheOp
   | QueueOp
   | QueueLeave
   | HistoryOp;
+
+export type VisitShown = {
+  album?: { albumId: string; reactions: Reactions };
+  creator?: { name: string; isFollowing: boolean };
+};
 
 /** Raw storage values by key, as `storage.local.get` returns them. */
 export type StorageState = Record<string, unknown>;
@@ -88,6 +99,10 @@ export function libraryOf(state: StorageState): Library {
 
 export function eromeOf(state: StorageState): EromeCache {
   return read(state, KEYS.erome) ?? EMPTY_EROME;
+}
+
+export function syncOf(state: StorageState): SyncState {
+  return { ...EMPTY_SYNC, ...read(state, KEYS.sync) };
 }
 
 export function devOf(state: StorageState): DevState {
@@ -134,8 +149,17 @@ export function keysFor(op: Op): string[] {
     case "libraryRemember":
     case "albumGone":
     case "collectionWant":
+    case "starWant":
     case "mirrorReactions":
+    case "mirrorFollow":
+    case "mirrorIndex":
+    case "mirrorPage":
+    case "detachCollection":
       return [KEYS.library];
+    case "mirrorVisit":
+      return [KEYS.library, KEYS.sync];
+    case "setSync":
+      return [KEYS.sync];
     case "cacheSaveDialog":
       return [KEYS.erome, KEYS.library];
     case "forgetSavedAlbum":
@@ -203,6 +227,33 @@ function leaveQueue(state: StorageState, op: QueueLeave, now: number): OpResult 
 function libraryResult(change: LibraryChange): OpResult {
   if (!change) return NO_CHANGE;
   return { writes: { [KEYS.library]: change.library }, inverse: change.inverse };
+}
+
+function mirrorResult(library: Library | null): OpResult {
+  return library ? { writes: { [KEYS.library]: library }, inverse: null } : NO_CHANGE;
+}
+
+function mirrorVisit(
+  state: StorageState,
+  { account, shown }: Extract<Op, { type: "mirrorVisit" }>,
+  now: number,
+): OpResult {
+  const sync = syncOf(state);
+  if (isOtherAccount(sync, account)) return NO_CHANGE;
+  const { album, creator } = shown;
+  const ops: MirrorOp[] = [];
+  if (album) ops.push({ type: "mirrorReactions", ...album });
+  if (creator && areStarsLinked(sync)) ops.push({ type: "mirrorFollow", ...creator });
+  return batch(state, ops, now);
+}
+
+function setSync(current: SyncState, patch: Partial<SyncState>): OpResult {
+  const keys = Object.keys(patch) as (keyof SyncState)[];
+  const previous = Object.fromEntries(keys.map((key) => [key, current[key]]));
+  return {
+    writes: { [KEYS.sync]: { ...current, ...patch } },
+    inverse: { type: "setSync", patch: previous },
+  };
 }
 
 function markResult(change: MarkChange): OpResult {
@@ -306,16 +357,23 @@ export function applyOp(state: StorageState, op: Op, now: number): OpResult {
     case "libraryRemember":
     case "albumGone":
     case "collectionWant":
+    case "starWant":
       return libraryResult(applyLibraryOp(libraryOf(state), op, now));
+    case "mirrorReactions":
+    case "mirrorFollow":
+    case "mirrorIndex":
+    case "mirrorPage":
+    case "detachCollection":
+      return mirrorResult(applyMirrorOp(libraryOf(state), op, now));
+    case "mirrorVisit":
+      return mirrorVisit(state, op, now);
+    case "setSync":
+      return setSync(syncOf(state), op.patch);
     case "cacheSaveDialog": {
       const cache = applyEromeCacheOp(eromeOf(state), op, now);
       const library = mirrorDialog(libraryOf(state), op.albumId, op.dialog, now);
       const mirrored = library ? { [KEYS.library]: library } : {};
       return { writes: { ...(cache ? { [KEYS.erome]: cache } : {}), ...mirrored }, inverse: null };
-    }
-    case "mirrorReactions": {
-      const library = mirrorReactions(libraryOf(state), op.albumId, op.reactions);
-      return library ? { writes: { [KEYS.library]: library }, inverse: null } : NO_CHANGE;
     }
     case "forgetSavedAlbum": {
       const cache = applyEromeCacheOp(eromeOf(state), op, now);

@@ -30,7 +30,6 @@ export function useReactions(shell: Shell, view: AlbumView) {
     const csrfToken = csrfTokenOf(document);
     const answer = await react({ albumId, reaction, isOn, csrfToken, meta });
     if (answer.isOn === isOn) return null;
-    if (answer.kind === "unreadable") return "block-ome cannot read Erome's Repost dialog.";
     return FAILURE_REASONS[asFailure(answer.kind)];
   };
   const toggle = async (reaction: Reaction) => {

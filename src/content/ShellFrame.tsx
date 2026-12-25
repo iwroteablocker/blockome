@@ -15,6 +15,7 @@ import { enterFullscreen } from "./fullscreen";
 import { labelsFor } from "./labels";
 import { RawControls } from "./RawControls";
 import { SharedSheets } from "./SharedSheets";
+import { useSync } from "./library/use-sync";
 import type { SheetState, Shell } from "./shell";
 import type { HostMode } from "./shell-host";
 import { rawChoice } from "./tab-choice";
@@ -31,6 +32,7 @@ const WATCHED = [
   KEYS.queue,
   KEYS.queueHistory,
   KEYS.tags,
+  KEYS.sync,
   KEYS.dev,
   ...ALL_SHARD_KEYS,
 ];
@@ -64,6 +66,12 @@ export function ShellFrame(props: {
   });
 
   const isCovering = !isRaw && !failure;
+  const sync = useSync({
+    state,
+    canAsk: isCovering,
+    isLibraryOpen: place !== null,
+    notify,
+  });
   useLayoutEffect(() => setHostMode(isCovering ? "cover" : "overlay"), [isCovering]);
 
   /** Accepting the notice is all it takes to get the shell; a Raw the user chose stays Raw. */
@@ -118,6 +126,7 @@ export function ShellFrame(props: {
     albumId,
     isFromQueue: albumId !== null && queuedAlbum === albumId,
     place,
+    sync,
     run: (action) => void run(action),
     notify,
     openAlbum: (id) => play(id, false),

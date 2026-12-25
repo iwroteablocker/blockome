@@ -4,6 +4,8 @@ import type { StorageState } from "../domain/ops";
 import type { EromeRoute } from "../erome/routes";
 import type { Action } from "./actions";
 import type { Labels } from "./labels";
+import type { AccountList } from "../domain/sync";
+import type { SyncControl } from "./library/use-sync";
 
 export type QueueTab = "albums" | "profiles" | "history";
 
@@ -23,7 +25,10 @@ export type SheetState =
 
 /** A screen of the Library, over the list the browser loaded. */
 export type Place =
-  { kind: "library" } | { kind: "collection"; id: string } | { kind: "tag"; tag: string };
+  | { kind: "library" }
+  | { kind: "collection"; id: string }
+  | { kind: "tag"; tag: string }
+  | { kind: "list"; list: AccountList };
 
 /** Takes back what a notice reports. */
 export type Undo = () => Promise<unknown>;
@@ -38,6 +43,7 @@ export type Shell = {
   isFromQueue: boolean;
   /** The Library screen that is open, also while the reel covers it. */
   place: Place | null;
+  sync: SyncControl;
   run(action: Action): void;
   notify(text: string, undo?: Undo | null): void;
   /** Opens the reel on an album, or moves the open reel on to it. */

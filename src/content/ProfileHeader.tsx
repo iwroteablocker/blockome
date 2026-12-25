@@ -2,8 +2,9 @@
 
 import { useEffect } from "preact/hooks";
 import { findRules } from "../domain/rules";
-import { queueOf, rulesOf } from "../domain/ops";
+import { queueOf, rulesOf, syncOf } from "../domain/ops";
 import { profileKey } from "../domain/queue";
+import { areStarsLinked } from "../domain/sync";
 import type { Follow } from "../erome/follow";
 import type { ListRoute, ProfileTab } from "../erome/routes";
 import { Icon } from "../ui/icon";
@@ -14,7 +15,6 @@ import {
   queueAlbums,
   toggleQueuedProfile,
   toggleRule,
-  toggleStarredCreator,
 } from "./actions";
 import { isRuledOut } from "./album-view";
 import type { AlbumView } from "./album-view";
@@ -23,6 +23,7 @@ import { openQueuedProfile, takeOpenedProfile } from "./next-up/opened-profile";
 import type { Shell } from "./shell";
 import { BarActions, BypassChip } from "./TopBar";
 import type { Bypass } from "./TopBar";
+import { toggleStar } from "./toggle-star";
 import { useFollow } from "./use-follow";
 
 const TABS = [
@@ -81,6 +82,11 @@ export function ProfileHeader(props: {
   const isCreatorBlocked = findRules(rulesOf(state), block).length > 0;
   const isQueued = isProfileQueued(state, name);
   const isStarred = isCreatorStarred(state, name);
+  const isLinked = areStarsLinked(syncOf(state));
+  const learnFollow = (isFollowing: boolean) => {
+    const { follow } = props;
+    if (follow && follow !== "logged_out") props.onFollow({ ...follow, isFollowing });
+  };
   const following = useFollow(shell, name, props.follow, props.onFollow);
   // Bypassed or not, what the rules block stays off Next Up's to-do: it would be passed over there.
   const unopened = views.filter((view) => !isRuledOut(view) && !view.isOpened);
@@ -127,9 +133,9 @@ export function ProfileHeader(props: {
         <ToggleTile
           icon="star"
           title={isStarred ? "Starred" : "Star creator"}
-          detail="Keep in Library"
+          detail={isLinked ? "Follows on Erome too" : "Keep in Library"}
           isOn={isStarred}
-          onPress={() => run(toggleStarredCreator(state, name))}
+          onPress={() => void toggleStar(shell, name, learnFollow)}
         />
         {following && (
           <ToggleTile

@@ -3,18 +3,13 @@
 import type { AlbumPage, Comment, Person } from "../../erome/album-page";
 import { PersonRow, SectionHeader, TextButton } from "../../ui/primitives";
 import { Sheet } from "../../ui/sheet";
-import {
-  isCreatorStarred,
-  isProfileQueued,
-  queueProfiles,
-  toggleQueuedProfile,
-  toggleStarredCreator,
-} from "../actions";
+import { isCreatorStarred, isProfileQueued, queueProfiles, toggleQueuedProfile } from "../actions";
 import { cardDetail } from "../album-view";
 import type { AlbumView } from "../album-view";
 import { sheetSize } from "../shell";
 import type { Shell } from "../shell";
 import { TagSearch } from "../TagSearch";
+import { toggleStar } from "../toggle-star";
 
 /** A profile the album's page names: open it, put it on Next Up, or star it. */
 function AlbumPerson({ shell, person, detail }: { shell: Shell; person: Person; detail?: string }) {
@@ -29,7 +24,7 @@ function AlbumPerson({ shell, person, detail }: { shell: Shell; person: Person; 
       isStarred={isCreatorStarred(state, name)}
       onOpen={() => goTo({ kind: "profile", name, tab: "all" })}
       onQueue={() => run(toggleQueuedProfile(state, name))}
-      onStar={() => run(toggleStarredCreator(state, name))}
+      onStar={() => void toggleStar(shell, name)}
     />
   );
 }

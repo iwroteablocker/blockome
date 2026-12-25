@@ -17,6 +17,8 @@ export const FAILURE_REASONS: Record<FailureKind, string> = {
   network: "Erome did not answer.",
   missing: "The Erome account you are logged in to does not have this collection.",
   refused: "Erome did not take the change.",
+  other_account: "This library belongs to another Erome account.",
+  unreadable: "block-ome cannot read what Erome answered.",
 };
 
 /** `null` until Erome's own dialog has been read once. */
